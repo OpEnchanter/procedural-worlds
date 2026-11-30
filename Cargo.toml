@@ -1,0 +1,10 @@
+[package]
+name = "procedural-worlds"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+glow = "0.18.0"
+nalgebra-glm = "0.21.0"
+obj-rs = "0.7.4"
+sdl2 = "0.39.0"
