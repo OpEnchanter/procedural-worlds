@@ -105,7 +105,7 @@ pub struct Renderer {
     pub projection: glm::Mat4,
     pub window: sdl2::video::Window,
 
-    pub sdl_context: sdl2::Sdl
+    pub sdl_context: sdl2::Sdl,
 }
 
 impl Renderer {
@@ -118,11 +118,14 @@ impl Renderer {
             .window(window_name, window_dimensions[0], window_dimensions[1])
             .opengl()
             .position_centered()
+            .input_grabbed()
             .build()
             .map_err(|e| e.to_string())?;
 
         let _gl_context = window.gl_create_context()?;
         window.gl_make_current(&_gl_context)?;
+
+        sdl_context.mouse().set_relative_mouse_mode(true);
 
         let gl = unsafe {
             glow::Context::from_loader_function(|s| {
@@ -152,6 +155,11 @@ impl Renderer {
             for object in &self.objects {
                 self.gl.use_program(Some(object.program));
                 self.gl.bind_vertex_array(Some(object.vao));
+                
+                // Upload window size
+                let win_size_loc = self.gl.get_uniform_location(object.program, "uWindowSize");
+                let (w, h) = self.window.drawable_size();
+                self.gl.uniform_2_f32(win_size_loc.as_ref(), w as f32, h as f32);
 
                 // Upload model matrix to shader
                 let model_loc = self.gl.get_uniform_location(object.program, "model");

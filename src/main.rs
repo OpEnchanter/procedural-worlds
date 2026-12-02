@@ -1,8 +1,10 @@
 use nalgebra_glm as glm;
 use sdl2::event::Event;
-use sdl2::keyboard::Keycode;
+use sdl2::keyboard::{Keycode, Scancode};
 use std::time::Duration;
 use glow::HasContext;
+
+use imgui::Ui;
 
 use std::fs;
 
@@ -45,36 +47,46 @@ fn main() -> Result<(), String> {
 
     // Create camera
     let mut camera_pos = glm::vec3(0.0, 0.0, 5.0);
-    let camera_target = glm::vec3(0.0, 0.0, 0.0);
+    let mut camera_target = glm::vec3(0.0, 0.0, 1.0);
     let up = glm::vec3(0.0, 1.0, 0.0);
     
     // Define camera matrices
     let mut view;
-    let projection = glm::perspective(800.0/600.0 as f32, (90.0 / 180.0) * glm::pi::<f32>(), 0.1, 1000.0);
 
     let timer = renderer.sdl_context.timer()?;
     let mut event_pump = renderer.sdl_context.event_pump()?;
 
     // Make objects!
-    let obj1 = rendering::Object::new(
-        "src/model/suzanne.obj", 
+    renderer.add_object(rendering::Object::new(
+        "src/model/smooth_ball.obj", 
         &renderer.gl, 
         program, 
-        glm::vec3(1.0, 0.0, 0.0),
+        glm::vec3(0.0, 0.0, 0.0),
         glm::vec3(0.0, 0.0, 0.0)
-    )?;
-    renderer.add_object(obj1);
+    )?);
 
-    let obj2 = rendering::Object::new(
+    renderer.add_object(rendering::Object::new(
         "src/model/cube.obj", 
         &renderer.gl, 
         program, 
         glm::vec3(-1.0, 0.0, 0.0),
         glm::vec3(0.0, 45.0, 15.0)
-    )?;
-    renderer.add_object(obj2);
+    )?);
+
+    renderer.add_object(rendering::Object::new(
+        "src/model/suzanne.obj", 
+        &renderer.gl, 
+        program, 
+        glm::vec3(-5.0, -0.2, 1.0),
+        glm::vec3(0.0, 45.0, 15.0)
+    )?);
+
+    // imgui
+    let mut imgui = imgui::Context::create();
 
     'running: loop {
+        let camera_right = glm::cross(&camera_target, &up);
+
         for event in event_pump.poll_iter() {
             match event {
                 Event::Quit { .. }
@@ -82,13 +94,29 @@ fn main() -> Result<(), String> {
                     keycode: Some(Keycode::Escape),
                     ..
                 } => break 'running,
+                Event::MouseMotion { xrel, yrel, .. } => {
+                    camera_target = glm::rotate_vec3(&camera_target, (-xrel as f32) / 180.0, &glm::vec3(0.0, 1.0, 0.0));
+                    camera_target = glm::rotate_vec3(&camera_target, (-yrel as f32) / 180.0, &camera_right);
+                }
                 _ => {}
             }
         }
 
+        let keys = event_pump.keyboard_state();
+
+        let movement_speed = if keys.is_scancode_pressed(Scancode::LShift) { 0.5 } else { 0.3 };
+
+        if keys.is_scancode_pressed(Scancode::W) { camera_pos += camera_target * movement_speed }
+        if keys.is_scancode_pressed(Scancode::S) { camera_pos -= camera_target * movement_speed }
+
+        if keys.is_scancode_pressed(Scancode::D) { camera_pos += camera_right * movement_speed }
+        if keys.is_scancode_pressed(Scancode::A) { camera_pos -= camera_right * movement_speed }
+
+        if keys.is_scancode_pressed(Scancode::Space) { camera_pos += up * movement_speed }
+        if keys.is_scancode_pressed(Scancode::LCtrl) { camera_pos -= up * movement_speed }
+
         // Update view matrix
-        camera_pos = glm::vec3((timer.ticks() as f32 * 0.001).cos() * 8.0, 0.0, (timer.ticks() as f32 * 0.001).sin() * 8.0);
-        view = glm::look_at(&camera_pos, &camera_target, &up);
+        view = glm::look_at(&camera_pos, &(camera_pos + camera_target), &up);
 
         renderer.render(view);
 
