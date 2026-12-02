@@ -4,6 +4,7 @@ use std::io::BufReader;
 use obj::{load_obj, Obj};
 use glow::HasContext;
 use sdl2::video;
+use std::sync::Arc;
 
 // Objects
 pub struct Object {
@@ -99,7 +100,7 @@ impl Object {
 pub struct Renderer {
     pub objects: Vec<Object>,
 
-    pub gl: glow::Context,
+    pub gl: Arc<glow::Context>,
     _gl_context: video::GLContext,
 
     pub projection: glm::Mat4,
@@ -118,7 +119,6 @@ impl Renderer {
             .window(window_name, window_dimensions[0], window_dimensions[1])
             .opengl()
             .position_centered()
-            .input_grabbed()
             .build()
             .map_err(|e| e.to_string())?;
 
@@ -128,15 +128,14 @@ impl Renderer {
         sdl_context.mouse().set_relative_mouse_mode(true);
 
         let gl = unsafe {
-            glow::Context::from_loader_function(|s| {
+            Arc::new(glow::Context::from_loader_function(|s| {
                 video_subsystem.gl_get_proc_address(s) as *const _
-            })
+            }))
         };
 
         unsafe {
             gl.viewport(0, 0, window_dimensions[0] as i32, window_dimensions[1] as i32);
-            gl.enable(glow::DEPTH_TEST);
-            gl.clear_color(0.1, 0.2, 0.7, 1.0);
+            gl.clear_color(0.2, 0.5, 0.9, 1.0);
         };
         let projection = glm::perspective(
             (window_dimensions[0] as f32 / window_dimensions[1] as f32), 
@@ -147,14 +146,23 @@ impl Renderer {
         Ok(Self { gl, objects: vec!{}, projection, window, sdl_context, _gl_context })
     }
 
-    pub fn render(&self, view_matrix: glm::Mat4) {
+    pub fn render(&self, view_matrix: glm::Mat4, min_shading: f32, max_shading: f32) {
         unsafe {
             self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
+
+            self.gl.enable(glow::DEPTH_TEST);
+            self.gl.enable(glow::CULL_FACE);
 
             // Loop through every object, uploading necesarry data and rendering
             for object in &self.objects {
                 self.gl.use_program(Some(object.program));
                 self.gl.bind_vertex_array(Some(object.vao));
+
+                let min_shading_loc = self.gl.get_uniform_location(object.program, "uMinShading");
+                self.gl.uniform_1_f32(min_shading_loc.as_ref(), min_shading as f32);
+
+                let max_shading_loc = self.gl.get_uniform_location(object.program, "uMaxShading");
+                self.gl.uniform_1_f32(max_shading_loc.as_ref(), max_shading as f32);
                 
                 // Upload window size
                 let win_size_loc = self.gl.get_uniform_location(object.program, "uWindowSize");
@@ -176,8 +184,6 @@ impl Renderer {
                 // Draw object
                 self.gl.draw_elements(glow::TRIANGLES, object.indices.len() as i32, glow::UNSIGNED_SHORT, 0);
             }
-
-            self.window.gl_swap_window();
         }
     }
 

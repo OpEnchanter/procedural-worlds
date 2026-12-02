@@ -4,7 +4,7 @@ use sdl2::keyboard::{Keycode, Scancode};
 use std::time::Duration;
 use glow::HasContext;
 
-use imgui::Ui;
+use egui_sdl2::{egui, sdl2, EguiGlow};
 
 use std::fs;
 
@@ -47,7 +47,7 @@ fn main() -> Result<(), String> {
 
     // Create camera
     let mut camera_pos = glm::vec3(0.0, 0.0, 5.0);
-    let mut camera_target = glm::vec3(0.0, 0.0, 1.0);
+    let mut camera_target = glm::vec3(0.0, 0.0, -1.0);
     let up = glm::vec3(0.0, 1.0, 0.0);
     
     // Define camera matrices
@@ -81,22 +81,32 @@ fn main() -> Result<(), String> {
         glm::vec3(0.0, 45.0, 15.0)
     )?);
 
-    // imgui
-    let mut imgui = imgui::Context::create();
+    // GUI
+    let mut egui = EguiGlow::new(&renderer.window, renderer.gl.clone(), None, true);
+
+    let mut mouse_captured = true;
+
+    let mut min_shading = 2;
+    let mut max_shading = 35;
+
+    let mut bg_color: [f32; 3] = [0.1, 0.2, 0.3];
 
     'running: loop {
         let camera_right = glm::cross(&camera_target, &up);
 
         for event in event_pump.poll_iter() {
+            if !mouse_captured { egui.on_event(&renderer.window, &event); }
             match event {
-                Event::Quit { .. }
-                | Event::KeyDown {
+                Event::Quit { .. } => break 'running,
+                Event::KeyDown {
                     keycode: Some(Keycode::Escape),
                     ..
-                } => break 'running,
+                } => {mouse_captured = !mouse_captured; renderer.sdl_context.mouse().set_relative_mouse_mode(mouse_captured);},
                 Event::MouseMotion { xrel, yrel, .. } => {
-                    camera_target = glm::rotate_vec3(&camera_target, (-xrel as f32) / 180.0, &glm::vec3(0.0, 1.0, 0.0));
-                    camera_target = glm::rotate_vec3(&camera_target, (-yrel as f32) / 180.0, &camera_right);
+                    if mouse_captured {
+                        camera_target = glm::rotate_vec3(&camera_target, (-xrel as f32) / 180.0, &glm::vec3(0.0, 1.0, 0.0));
+                        camera_target = glm::rotate_vec3(&camera_target, (-yrel as f32) / 180.0, &camera_right);
+                    }
                 }
                 _ => {}
             }
@@ -104,7 +114,7 @@ fn main() -> Result<(), String> {
 
         let keys = event_pump.keyboard_state();
 
-        let movement_speed = if keys.is_scancode_pressed(Scancode::LShift) { 0.5 } else { 0.3 };
+        let movement_speed = if keys.is_scancode_pressed(Scancode::LShift) { 0.5 } else { 0.1 };
 
         if keys.is_scancode_pressed(Scancode::W) { camera_pos += camera_target * movement_speed }
         if keys.is_scancode_pressed(Scancode::S) { camera_pos -= camera_target * movement_speed }
@@ -118,7 +128,21 @@ fn main() -> Result<(), String> {
         // Update view matrix
         view = glm::look_at(&camera_pos, &(camera_pos + camera_target), &up);
 
-        renderer.render(view);
+        renderer.render(view, min_shading as f32, max_shading as f32);
+
+        egui.run(|ctx| {
+            egui::Window::new("App Settings").show(ctx, |ui| {
+                ui.add(egui::RangeSlider::new(&mut min_shading, &mut max_shading, 0..=55).text("shading"));
+                ui.horizontal(|ui| {
+                    ui.label("Object color");
+                    ui.color_edit_button_rgb(&mut bg_color);
+                });
+            });
+        });
+
+        egui.paint();
+
+        renderer.window.gl_swap_window();
 
         std::thread::sleep(Duration::from_millis(16));
     }
