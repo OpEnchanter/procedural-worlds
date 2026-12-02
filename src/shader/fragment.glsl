@@ -7,6 +7,9 @@ uniform vec2 uWindowSize;
 uniform float uMinShading;
 uniform float uMaxShading;
 
+uniform float uCrossHatching;
+uniform float uColorShading;
+
 float line(float position, float phase, float width, float aa) {
     float period = mod(position, phase);
     float dist = abs(period - (phase / 2));
@@ -26,6 +29,8 @@ void main() {
     float lines2 = -1.0 + line(gl_FragCoord.x - gl_FragCoord.y, spacing, width, 0.5);
     
 
-    vec3 color = vec3(0.2, 0.8, 0.6) * mix(lines + lines2, 1.0, diffuse) * mix(min(1.0, diffuse + ambient), 1.0, 0.9);
+    vec3 color = vec3(0.2, 0.8, 0.6) 
+        * mix(lines + lines2, 1.0, mix(diffuse, 1.0, 1.0 - uCrossHatching)) 
+        * mix(min(1.0, diffuse + ambient), 1.0, 1.0 - uColorShading);
     FragColor = vec4(color, 1.0);
 }

@@ -91,6 +91,9 @@ fn main() -> Result<(), String> {
 
     let mut bg_color: [f32; 3] = [0.1, 0.2, 0.3];
 
+    let mut cross_hatching_influence: f32 = 1.0;
+    let mut color_shading_influence: f32 = 0.1;
+
     'running: loop {
         let camera_right = glm::cross(&camera_target, &up);
 
@@ -128,15 +131,19 @@ fn main() -> Result<(), String> {
         // Update view matrix
         view = glm::look_at(&camera_pos, &(camera_pos + camera_target), &up);
 
-        renderer.render(view, min_shading as f32, max_shading as f32);
+        renderer.render(
+            view, 
+            min_shading as f32, 
+            max_shading as f32, 
+            cross_hatching_influence as f32, 
+            color_shading_influence as f32
+        );
 
         egui.run(|ctx| {
             egui::Window::new("App Settings").show(ctx, |ui| {
                 ui.add(egui::RangeSlider::new(&mut min_shading, &mut max_shading, 0..=55).text("shading"));
-                ui.horizontal(|ui| {
-                    ui.label("Object color");
-                    ui.color_edit_button_rgb(&mut bg_color);
-                });
+                ui.add(egui::Slider::new(&mut cross_hatching_influence, 0.0..=1.0).text("cross hatching"));
+                ui.add(egui::Slider::new(&mut color_shading_influence, 0.0..=1.0).text("color shading"));
             });
         });
 

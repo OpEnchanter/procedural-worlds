@@ -146,7 +146,14 @@ impl Renderer {
         Ok(Self { gl, objects: vec!{}, projection, window, sdl_context, _gl_context })
     }
 
-    pub fn render(&self, view_matrix: glm::Mat4, min_shading: f32, max_shading: f32) {
+    pub fn render(
+        &self, 
+        view_matrix: glm::Mat4, 
+        min_shading: f32, 
+        max_shading: f32, 
+        cross_hatching: f32,
+        color_shading: f32
+    ) {
         unsafe {
             self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
 
@@ -157,6 +164,12 @@ impl Renderer {
             for object in &self.objects {
                 self.gl.use_program(Some(object.program));
                 self.gl.bind_vertex_array(Some(object.vao));
+
+                let cross_hatching_loc = self.gl.get_uniform_location(object.program, "uCrossHatching");
+                self.gl.uniform_1_f32(cross_hatching_loc.as_ref(), cross_hatching as f32);
+
+                let color_shading_loc = self.gl.get_uniform_location(object.program, "uColorShading");
+                self.gl.uniform_1_f32(color_shading_loc.as_ref(), color_shading as f32);
 
                 let min_shading_loc = self.gl.get_uniform_location(object.program, "uMinShading");
                 self.gl.uniform_1_f32(min_shading_loc.as_ref(), min_shading as f32);
