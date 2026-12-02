@@ -1,7 +1,7 @@
 use nalgebra_glm as glm;
 use sdl2::event::Event;
 use sdl2::keyboard::{Keycode, Scancode};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use glow::HasContext;
 
 use egui_sdl2::{egui, sdl2, EguiGlow};
@@ -86,15 +86,27 @@ fn main() -> Result<(), String> {
 
     let mut mouse_captured = true;
 
-    let mut min_shading = 2;
-    let mut max_shading = 35;
+    let mut min_shading = 0.001;
+    let mut max_shading = 0.03;
 
-    let mut bg_color: [f32; 3] = [0.1, 0.2, 0.3];
+    let bg_color: [f32; 3] = [0.1, 0.2, 0.3];
 
     let mut cross_hatching_influence: f32 = 1.0;
     let mut color_shading_influence: f32 = 0.1;
 
+    let mut start = Instant::now();
+    let mut fps_start = Instant::now();
+    let mut frames = 0;
+    let mut fps = 0;
+    let mut deltatime: f32 = 0.0;
+
+    let mut fps_target = 60;
+
+    let mut frame_start = Instant::now();
+
     'running: loop {
+        frame_start = Instant::now();
+
         let camera_right = glm::cross(&camera_target, &up);
 
         for event in event_pump.poll_iter() {
@@ -117,16 +129,16 @@ fn main() -> Result<(), String> {
 
         let keys = event_pump.keyboard_state();
 
-        let movement_speed = if keys.is_scancode_pressed(Scancode::LShift) { 0.5 } else { 0.1 };
+        let movement_speed = if keys.is_scancode_pressed(Scancode::LShift) { 0.05 } else { 0.01 };
 
-        if keys.is_scancode_pressed(Scancode::W) { camera_pos += camera_target * movement_speed }
-        if keys.is_scancode_pressed(Scancode::S) { camera_pos -= camera_target * movement_speed }
+        if keys.is_scancode_pressed(Scancode::W) { camera_pos += camera_target * movement_speed * deltatime }
+        if keys.is_scancode_pressed(Scancode::S) { camera_pos -= camera_target * movement_speed * deltatime }
 
-        if keys.is_scancode_pressed(Scancode::D) { camera_pos += camera_right * movement_speed }
-        if keys.is_scancode_pressed(Scancode::A) { camera_pos -= camera_right * movement_speed }
+        if keys.is_scancode_pressed(Scancode::D) { camera_pos += camera_right * movement_speed * deltatime }
+        if keys.is_scancode_pressed(Scancode::A) { camera_pos -= camera_right * movement_speed * deltatime }
 
-        if keys.is_scancode_pressed(Scancode::Space) { camera_pos += up * movement_speed }
-        if keys.is_scancode_pressed(Scancode::LCtrl) { camera_pos -= up * movement_speed }
+        if keys.is_scancode_pressed(Scancode::Space) { camera_pos += up * movement_speed * deltatime }
+        if keys.is_scancode_pressed(Scancode::LCtrl) { camera_pos -= up * movement_speed * deltatime }
 
         // Update view matrix
         view = glm::look_at(&camera_pos, &(camera_pos + camera_target), &up);
@@ -141,9 +153,11 @@ fn main() -> Result<(), String> {
 
         egui.run(|ctx| {
             egui::Window::new("App Settings").show(ctx, |ui| {
-                ui.add(egui::RangeSlider::new(&mut min_shading, &mut max_shading, 0..=55).text("shading"));
+                ui.add(egui::RangeSlider::new(&mut min_shading, &mut max_shading, 0.0..=0.05).text("shading"));
                 ui.add(egui::Slider::new(&mut cross_hatching_influence, 0.0..=1.0).text("cross hatching"));
                 ui.add(egui::Slider::new(&mut color_shading_influence, 0.0..=1.0).text("color shading"));
+                ui.add(egui::Slider::new(&mut fps_target, 15..=1000).text("target fps"));
+                ui.label(format!("{} fps", fps));
             });
         });
 
@@ -151,7 +165,18 @@ fn main() -> Result<(), String> {
 
         renderer.window.gl_swap_window();
 
-        std::thread::sleep(Duration::from_millis(16));
+        deltatime = start.elapsed().as_millis() as f32;
+        start = Instant::now();
+
+        frames += 1;
+
+        if fps_start.elapsed().as_millis() >= 1000 {
+            fps = frames;
+            frames = 0;
+            fps_start = Instant::now();
+        }
+
+        std::thread::sleep(Duration::from_millis((1000.0 - frame_start.elapsed().as_millis() as f32) as u64 / fps_target as u64));
     }
 
     Ok(())

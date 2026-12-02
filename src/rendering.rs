@@ -1,7 +1,7 @@
 use nalgebra_glm as glm;
 use std::fs::File;
 use std::io::BufReader;
-use obj::{load_obj, Obj};
+use obj::{load_obj, Obj, TexturedVertex};
 use glow::HasContext;
 use sdl2::video;
 use std::sync::Arc;
@@ -26,13 +26,14 @@ pub struct Object {
 impl Object {
     pub fn new(path: &str, gl: &glow::Context, shader_program: glow::Program, position: glm::Vec3, rotation: glm::Vec3) -> Result<Self, String> {
         let input = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
-        let obj: Obj = load_obj(input).map_err(|e| e.to_string())?;
+        let obj: Obj<TexturedVertex> = load_obj(input).map_err(|e| e.to_string())?;
 
         let vertices: Vec<f32> = obj.vertices
             .iter()
             .flat_map(|v| [
                 v.position[0], v.position[1], v.position[2],
                 v.normal[0],   v.normal[1],   v.normal[2],
+                v.texture[0],  v.texture[1]
             ])
             .collect();
 
@@ -69,7 +70,7 @@ impl Object {
                 3, 
                 glow::FLOAT, 
                 false, 
-                6 * std::mem::size_of::<f32>() as i32, 
+                8 * std::mem::size_of::<f32>() as i32, 
                 0
             );
             gl.enable_vertex_attrib_array(0);
@@ -78,10 +79,19 @@ impl Object {
                 3, 
                 glow::FLOAT, 
                 false, 
-                6 * std::mem::size_of::<f32>() as i32,
+                8 * std::mem::size_of::<f32>() as i32,
                 3 * std::mem::size_of::<f32>() as i32
             );
             gl.enable_vertex_attrib_array(1);
+            gl.vertex_attrib_pointer_f32(
+                2, // Texture
+                2, 
+                glow::FLOAT, 
+                false, 
+                8 * std::mem::size_of::<f32>() as i32,
+                6 * std::mem::size_of::<f32>() as i32
+            );
+            gl.enable_vertex_attrib_array(2);
 
             (vao, vbo, ebo)
         };
