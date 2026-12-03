@@ -2,7 +2,7 @@ use nalgebra_glm as glm;
 use std::fs::File;
 use std::io::BufReader;
 use obj::{load_obj, Obj, TexturedVertex};
-use glow::HasContext;
+use glow::{HasContext, NONE, NativeBuffer, NativeFramebuffer, NativeTexture, PixelUnpackData};
 use sdl2::video;
 use std::sync::Arc;
 
@@ -114,9 +114,15 @@ pub struct Renderer {
     _gl_context: video::GLContext,
 
     pub projection: glm::Mat4,
+    pub light_projection: glm::Mat4,
     pub window: sdl2::video::Window,
 
     pub sdl_context: sdl2::Sdl,
+
+    pub depth_map_fbo: NativeFramebuffer,
+    pub depth_map: NativeTexture,
+
+    pub shadow_map_size: [i32; 2],
 }
 
 impl Renderer {
@@ -143,9 +149,30 @@ impl Renderer {
             }))
         };
 
-        unsafe {
-            gl.viewport(0, 0, window_dimensions[0] as i32, window_dimensions[1] as i32);
+        let (depth_map_fbo, depth_map, shadow_map_size) = unsafe {
+            let (wx, wy) = window.drawable_size();
+            gl.viewport(0, 0, wx as i32, wy as i32);
             gl.clear_color(0.2, 0.5, 0.9, 1.0);
+
+            let shadow_map_size: [i32; 2] = [1024, 1024];
+
+            let depth_map_fbo = gl.create_framebuffer().map_err(|e| e.to_string())?;
+            let depth_map = gl.create_texture().map_err(|e| e.to_string())?;
+            gl.bind_texture(glow::TEXTURE_2D, Some(depth_map));
+            gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::DEPTH_COMPONENT as i32,
+                            shadow_map_size[0], shadow_map_size[1], 0, glow::DEPTH_COMPONENT, glow::FLOAT, PixelUnpackData::Slice(None));
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::NEAREST as i32);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::NEAREST as i32);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::REPEAT as i32);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::REPEAT as i32);
+
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(depth_map_fbo));
+            gl.framebuffer_texture_2d(glow::FRAMEBUFFER, glow::DEPTH_ATTACHMENT, glow::TEXTURE_2D, Some(depth_map), 0);
+            gl.draw_buffer(glow::NONE);
+            gl.read_buffer(glow::NONE);
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+
+            (depth_map_fbo, depth_map, shadow_map_size)
         };
         let projection = glm::perspective(
             (window_dimensions[0] as f32 / window_dimensions[1] as f32), 
@@ -153,26 +180,28 @@ impl Renderer {
             near_clip, far_clip
         );
 
-        Ok(Self { gl, objects: vec!{}, projection, window, sdl_context, _gl_context })
+        let light_projection = glm::ortho(-10.0, 10.0, -10.0, 10.0, 0.1, 1000.0);
+
+        Ok(Self { gl, objects: vec!{}, projection, window, sdl_context, _gl_context, depth_map_fbo, depth_map, shadow_map_size })
     }
 
-    pub fn render(
+    fn render_pass(
         &self, 
         view_matrix: glm::Mat4, 
         min_shading: f32, 
         max_shading: f32, 
         cross_hatching: f32,
-        color_shading: f32
+        color_shading: f32,
+        camera_position: glm::Vec3,
+        override_object_shaders: bool,
+        projection_matrix: glm::Mat4
     ) {
         unsafe {
-            self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
-
-            self.gl.enable(glow::DEPTH_TEST);
-            self.gl.enable(glow::CULL_FACE);
-
             // Loop through every object, uploading necesarry data and rendering
             for object in &self.objects {
-                self.gl.use_program(Some(object.program));
+                if !override_object_shaders {
+                    self.gl.use_program(Some(object.program));
+                }
                 self.gl.bind_vertex_array(Some(object.vao));
 
                 let cross_hatching_loc = self.gl.get_uniform_location(object.program, "uCrossHatching");
@@ -202,11 +231,62 @@ impl Renderer {
 
                 // Upload projection matrix to shader
                 let projection_loc = self.gl.get_uniform_location(object.program, "projection");
-                self.gl.uniform_matrix_4_f32_slice(projection_loc.as_ref(), false, self.projection.as_slice());
+                self.gl.uniform_matrix_4_f32_slice(projection_loc.as_ref(), false, projection_matrix.as_slice());
+
+                // Upload camera position vector to shader
+                let camera_pos_loc = self.gl.get_uniform_location(object.program, "uCameraPosition");
+                self.gl.uniform_3_f32_slice(camera_pos_loc.as_ref(), camera_position.as_slice());
                 
                 // Draw object
                 self.gl.draw_elements(glow::TRIANGLES, object.indices.len() as i32, glow::UNSIGNED_SHORT, 0);
             }
+        }
+    }
+
+    pub fn render(
+        &self, 
+        view_matrix: glm::Mat4, 
+        min_shading: f32, 
+        max_shading: f32, 
+        cross_hatching: f32,
+        color_shading: f32,
+        camera_position: glm::Vec3
+    ) {
+        unsafe {
+            self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
+
+            self.gl.enable(glow::DEPTH_TEST);
+            self.gl.enable(glow::CULL_FACE);
+            
+            self.gl.viewport(0, 0, self.shadow_map_size[0], self.shadow_map_size[1]);
+            self.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.depth_map_fbo));
+            self.gl.clear(glow::DEPTH_BUFFER_BIT);
+            self.render_pass(
+                view_matrix, 
+                min_shading, 
+                max_shading, 
+                cross_hatching, 
+                color_shading, 
+                camera_position, 
+                true, 
+                self.light_projection
+            );
+
+            self.gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            let (wx, wy) = self.window.drawable_size();
+            self.gl.viewport(0, 0, wx as i32, wy as i32);
+            self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
+            self.gl.bind_texture(glow::TEXTURE_2D, Some(self.depth_map));
+            self.render_pass(
+                view_matrix, 
+                min_shading, 
+                max_shading, 
+                cross_hatching, 
+                color_shading, 
+                camera_position, 
+                false, 
+                self.projection
+            );
         }
     }
 

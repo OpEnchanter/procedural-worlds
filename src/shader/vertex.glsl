@@ -10,8 +10,11 @@ uniform mat4 model;
 out vec3 fragNormal;
 out vec2 texCoord;
 
+out vec4 clipPos;
+
 void main() {
-    gl_Position = projection * view * model * vec4(aPos, 1.0);
+    clipPos = projection * view * model * vec4(aPos, 1.0);
+    gl_Position = clipPos;
     fragNormal = mat3(model) * aNormal;
     texCoord = aTexCoord;
 }

@@ -81,13 +81,21 @@ fn main() -> Result<(), String> {
         glm::vec3(0.0, 45.0, 15.0)
     )?);
 
+    renderer.add_object(rendering::Object::new(
+        "src/model/floor.obj", 
+        &renderer.gl, 
+        program, 
+        glm::vec3(0.0, -1.0, 0.0),
+        glm::vec3(0.0, 0.0, 0.0)
+    )?);
+
     // GUI
     let mut egui = EguiGlow::new(&renderer.window, renderer.gl.clone(), None, true);
 
     let mut mouse_captured = true;
 
-    let mut min_shading = 0.001;
-    let mut max_shading = 0.03;
+    let mut min_shading = 2.0;
+    let mut max_shading = 9.5;
 
     let bg_color: [f32; 3] = [0.1, 0.2, 0.3];
 
@@ -121,6 +129,7 @@ fn main() -> Result<(), String> {
                     if mouse_captured {
                         camera_target = glm::rotate_vec3(&camera_target, (-xrel as f32) / 180.0, &glm::vec3(0.0, 1.0, 0.0));
                         camera_target = glm::rotate_vec3(&camera_target, (-yrel as f32) / 180.0, &camera_right);
+                        camera_target = glm::normalize(&camera_target);
                     }
                 }
                 _ => {}
@@ -148,12 +157,13 @@ fn main() -> Result<(), String> {
             min_shading as f32, 
             max_shading as f32, 
             cross_hatching_influence as f32, 
-            color_shading_influence as f32
+            color_shading_influence as f32,
+            camera_pos
         );
 
         egui.run(|ctx| {
             egui::Window::new("App Settings").show(ctx, |ui| {
-                ui.add(egui::RangeSlider::new(&mut min_shading, &mut max_shading, 0.0..=0.05).text("shading"));
+                ui.add(egui::RangeSlider::new(&mut min_shading, &mut max_shading, 0.0..=35.0).text("shading"));
                 ui.add(egui::Slider::new(&mut cross_hatching_influence, 0.0..=1.0).text("cross hatching"));
                 ui.add(egui::Slider::new(&mut color_shading_influence, 0.0..=1.0).text("color shading"));
                 ui.add(egui::Slider::new(&mut fps_target, 15..=1000).text("target fps"));
