@@ -49,7 +49,7 @@ fn main() -> Result<(), String> {
     let mut camera_pos = glm::vec3(0.0, 0.0, 5.0);
     let mut camera_target = glm::vec3(0.0, 0.0, -1.0);
     let up = glm::vec3(0.0, 1.0, 0.0);
-    
+
     // Define camera matrices
     let mut view;
 
@@ -58,33 +58,33 @@ fn main() -> Result<(), String> {
 
     // Make objects!
     renderer.add_object(rendering::Object::new(
-        "src/model/smooth_ball.obj", 
-        &renderer.gl, 
-        program, 
+        "src/model/smooth_ball.obj",
+        &renderer.gl,
+        program,
         glm::vec3(0.0, 0.0, 0.0),
         glm::vec3(0.0, 0.0, 0.0)
     )?);
 
     renderer.add_object(rendering::Object::new(
-        "src/model/cube.obj", 
-        &renderer.gl, 
-        program, 
+        "src/model/cube.obj",
+        &renderer.gl,
+        program,
         glm::vec3(-1.0, 0.0, 0.0),
         glm::vec3(0.0, 45.0, 15.0)
     )?);
 
     renderer.add_object(rendering::Object::new(
-        "src/model/suzanne.obj", 
-        &renderer.gl, 
-        program, 
+        "src/model/suzanne.obj",
+        &renderer.gl,
+        program,
         glm::vec3(-5.0, -0.2, 1.0),
         glm::vec3(0.0, 45.0, 15.0)
     )?);
 
     renderer.add_object(rendering::Object::new(
-        "src/model/floor.obj", 
-        &renderer.gl, 
-        program, 
+        "src/model/floor.obj",
+        &renderer.gl,
+        program,
         glm::vec3(0.0, -1.0, 0.0),
         glm::vec3(0.0, 0.0, 0.0)
     )?);
@@ -158,10 +158,10 @@ fn main() -> Result<(), String> {
         view = glm::look_at(&camera_pos, &(camera_pos + camera_target), &up);
 
         renderer.render(
-            view, 
-            min_shading as f32, 
-            max_shading as f32, 
-            cross_hatching_influence as f32, 
+            view,
+            min_shading as f32,
+            max_shading as f32,
+            cross_hatching_influence as f32,
             color_shading_influence as f32,
             camera_pos,
             light_yaw.to_radians(),

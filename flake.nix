@@ -31,6 +31,8 @@
         LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
         # Helps SDL2 dynamically load Wayland & OpenGL at runtime
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
+
+        RUST_SRC_PATH = "${pkgs.rust.packages.stable.rustPlatform.rustLibSrc}";
       };
     };
 }
