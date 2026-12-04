@@ -1,10 +1,11 @@
-use nalgebra_glm as glm;
-use std::fs::File;
+use nalgebra_glm::{self as glm, vec3};
+use std::fs::{ File, read_to_string };
 use std::io::BufReader;
 use obj::{load_obj, Obj, TexturedVertex};
-use glow::{HasContext, NONE, NativeBuffer, NativeFramebuffer, NativeTexture, PixelUnpackData};
+use glow::{HasContext, NONE, NativeBuffer, NativeFramebuffer, NativeProgram, NativeTexture, PixelUnpackData};
 use sdl2::video;
 use std::sync::Arc;
+
 
 // Objects
 pub struct Object {
@@ -115,6 +116,7 @@ pub struct Renderer {
 
     pub projection: glm::Mat4,
     pub light_projection: glm::Mat4,
+    pub light_view: glm::Mat4,
     pub window: sdl2::video::Window,
 
     pub sdl_context: sdl2::Sdl,
@@ -123,6 +125,8 @@ pub struct Renderer {
     pub depth_map: NativeTexture,
 
     pub shadow_map_size: [i32; 2],
+
+    pub depth_shader: glow::Program,
 }
 
 impl Renderer {
@@ -154,7 +158,7 @@ impl Renderer {
             gl.viewport(0, 0, wx as i32, wy as i32);
             gl.clear_color(0.2, 0.5, 0.9, 1.0);
 
-            let shadow_map_size: [i32; 2] = [1024, 1024];
+            let shadow_map_size: [i32; 2] = [2048, 2048];
 
             let depth_map_fbo = gl.create_framebuffer().map_err(|e| e.to_string())?;
             let depth_map = gl.create_texture().map_err(|e| e.to_string())?;
@@ -180,9 +184,44 @@ impl Renderer {
             near_clip, far_clip
         );
 
-        let light_projection = glm::ortho(-10.0, 10.0, -10.0, 10.0, 0.1, 1000.0);
+        let light_projection = glm::ortho(-10.0, 10.0, -10.0, 10.0, 1.0, 30.0);
+        let mut light_view = glm::look_at(
+            &glm::vec3(0.0, 0.0, 1.0), 
+            &glm::vec3(0.0, 0.0, 0.0), 
+            &glm::vec3(0.0, 1.0, 0.0)
+        );
 
-        Ok(Self { gl, objects: vec!{}, projection, window, sdl_context, _gl_context, depth_map_fbo, depth_map, shadow_map_size })
+        let depth_shader= unsafe {
+            let vertex_shader_src = read_to_string("src/shader/depth_vertex.glsl").map_err(|e| e.to_string())?;
+            let fragment_shader_src = read_to_string("src/shader/depth_fragment.glsl").map_err(|e| e.to_string())?;
+
+            let vs = gl.create_shader(glow::VERTEX_SHADER)?;
+            gl.shader_source(vs, &vertex_shader_src);
+            gl.compile_shader(vs);
+            if !gl.get_shader_compile_status(vs) {
+                let log = gl.get_shader_info_log(vs);
+                return Err(format!("Depth frag shader failed:\n{log}"))
+            }
+
+            let fs = gl.create_shader(glow::FRAGMENT_SHADER)?;
+            gl.shader_source(fs, &fragment_shader_src);
+            gl.compile_shader(fs);
+            if !gl.get_shader_compile_status(fs) {
+                let log = gl.get_shader_info_log(fs);
+                return Err(format!("Depth frag shader failed:\n{log}"))
+            }
+
+            let program = gl.create_program()?;
+            gl.attach_shader(program, vs);
+            gl.attach_shader(program, fs);
+            gl.link_program(program);
+            gl.delete_shader(vs);
+            gl.delete_shader(fs);
+
+            program
+        };
+
+        Ok(Self { gl, objects: vec!{}, projection, window, sdl_context, _gl_context, depth_map_fbo, depth_map, shadow_map_size, light_projection, light_view, depth_shader })
     }
 
     fn render_pass(
@@ -193,49 +232,75 @@ impl Renderer {
         cross_hatching: f32,
         color_shading: f32,
         camera_position: glm::Vec3,
-        override_object_shaders: bool,
-        projection_matrix: glm::Mat4
+        shader: Option<glow::Program>,
+        projection_matrix: glm::Mat4,
+        light_yaw: f32,
+        light_pitch: f32,
+        shadow_feathering: i32
     ) {
         unsafe {
             // Loop through every object, uploading necesarry data and rendering
             for object in &self.objects {
-                if !override_object_shaders {
-                    self.gl.use_program(Some(object.program));
+                let mut cur_shader: NativeProgram;
+                match shader {
+                    Some(n) => {
+                        self.gl.use_program(Some(n));
+                        cur_shader = n;
+                    },
+                    None => {
+                        self.gl.use_program(Some(object.program));
+                        cur_shader = object.program;
+                    }
                 }
                 self.gl.bind_vertex_array(Some(object.vao));
 
-                let cross_hatching_loc = self.gl.get_uniform_location(object.program, "uCrossHatching");
+                let cross_hatching_loc = self.gl.get_uniform_location(cur_shader, "uCrossHatching");
                 self.gl.uniform_1_f32(cross_hatching_loc.as_ref(), cross_hatching as f32);
 
-                let color_shading_loc = self.gl.get_uniform_location(object.program, "uColorShading");
+                let color_shading_loc = self.gl.get_uniform_location(cur_shader, "uColorShading");
                 self.gl.uniform_1_f32(color_shading_loc.as_ref(), color_shading as f32);
 
-                let min_shading_loc = self.gl.get_uniform_location(object.program, "uMinShading");
+                let min_shading_loc = self.gl.get_uniform_location(cur_shader, "uMinShading");
                 self.gl.uniform_1_f32(min_shading_loc.as_ref(), min_shading as f32);
 
-                let max_shading_loc = self.gl.get_uniform_location(object.program, "uMaxShading");
+                let max_shading_loc = self.gl.get_uniform_location(cur_shader, "uMaxShading");
                 self.gl.uniform_1_f32(max_shading_loc.as_ref(), max_shading as f32);
                 
                 // Upload window size
-                let win_size_loc = self.gl.get_uniform_location(object.program, "uWindowSize");
+                let win_size_loc = self.gl.get_uniform_location(cur_shader, "uWindowSize");
                 let (w, h) = self.window.drawable_size();
                 self.gl.uniform_2_f32(win_size_loc.as_ref(), w as f32, h as f32);
 
                 // Upload model matrix to shader
-                let model_loc = self.gl.get_uniform_location(object.program, "model");
+                let model_loc = self.gl.get_uniform_location(cur_shader, "model");
                 self.gl.uniform_matrix_4_f32_slice(model_loc.as_ref(), false, object.model.as_slice());
 
                 // Upload view matrix to shader
-                let view_loc = self.gl.get_uniform_location(object.program, "view");
+                let view_loc = self.gl.get_uniform_location(cur_shader, "view");
                 self.gl.uniform_matrix_4_f32_slice(view_loc.as_ref(), false, view_matrix.as_slice());
 
                 // Upload projection matrix to shader
-                let projection_loc = self.gl.get_uniform_location(object.program, "projection");
+                let projection_loc = self.gl.get_uniform_location(cur_shader, "projection");
                 self.gl.uniform_matrix_4_f32_slice(projection_loc.as_ref(), false, projection_matrix.as_slice());
 
                 // Upload camera position vector to shader
-                let camera_pos_loc = self.gl.get_uniform_location(object.program, "uCameraPosition");
+                let camera_pos_loc = self.gl.get_uniform_location(cur_shader, "uCameraPosition");
                 self.gl.uniform_3_f32_slice(camera_pos_loc.as_ref(), camera_position.as_slice());
+
+                // Upload projection matrix to shader
+                let light_dir_loc = self.gl.get_uniform_location(cur_shader, "uLightDir");
+                self.gl.uniform_3_f32_slice(light_dir_loc.as_ref(), &glm::vec3(light_pitch.cos() * light_yaw.cos(), light_pitch.sin(), light_pitch.cos() * light_yaw.sin()).as_slice());
+
+                // Upload camera matrix
+                let camera_matrix_loc = self.gl.get_uniform_location(cur_shader, "lightSpaceMatrix");
+                self.gl.uniform_matrix_4_f32_slice(camera_matrix_loc.as_ref(), false, (self.light_projection * self.light_view).as_slice());
+
+                // Upload shadow map
+                let shadow_map_loc = self.gl.get_uniform_location(cur_shader, "shadowMap");
+                self.gl.uniform_1_i32(shadow_map_loc.as_ref(), 0);
+
+                let shadow_feather_loc = self.gl.get_uniform_location(cur_shader, "shadowFeathering");
+                self.gl.uniform_1_i32(shadow_feather_loc.as_ref(), shadow_feathering);
                 
                 // Draw object
                 self.gl.draw_elements(glow::TRIANGLES, object.indices.len() as i32, glow::UNSIGNED_SHORT, 0);
@@ -244,23 +309,33 @@ impl Renderer {
     }
 
     pub fn render(
-        &self, 
+        &mut self, 
         view_matrix: glm::Mat4, 
         min_shading: f32, 
         max_shading: f32, 
         cross_hatching: f32,
         color_shading: f32,
-        camera_position: glm::Vec3
+        camera_position: glm::Vec3,
+        light_yaw: f32,
+        light_pitch: f32,
+        shadow_feathering: i32
     ) {
         unsafe {
+            self.light_view = glm::look_at(
+                &(glm::vec3(light_pitch.cos() * light_yaw.cos(), light_pitch.sin(), light_pitch.cos() * light_yaw.sin()) * 10.0), 
+                &glm::vec3(0.0, 0.0, 0.0), 
+                &glm::vec3(0.0, 1.0, 0.0)
+            );
             self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
 
             self.gl.enable(glow::DEPTH_TEST);
             self.gl.enable(glow::CULL_FACE);
             
             self.gl.viewport(0, 0, self.shadow_map_size[0], self.shadow_map_size[1]);
+
             self.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.depth_map_fbo));
             self.gl.clear(glow::DEPTH_BUFFER_BIT);
+            self.gl.cull_face(glow::BACK);
             self.render_pass(
                 view_matrix, 
                 min_shading, 
@@ -268,8 +343,11 @@ impl Renderer {
                 cross_hatching, 
                 color_shading, 
                 camera_position, 
-                true, 
-                self.light_projection
+                Some(self.depth_shader), 
+                self.light_projection,
+                light_yaw,
+                light_pitch,
+                shadow_feathering
             );
 
             self.gl.bind_framebuffer(glow::FRAMEBUFFER, None);
@@ -277,6 +355,7 @@ impl Renderer {
             self.gl.viewport(0, 0, wx as i32, wy as i32);
             self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
             self.gl.bind_texture(glow::TEXTURE_2D, Some(self.depth_map));
+            self.gl.cull_face(glow::BACK);
             self.render_pass(
                 view_matrix, 
                 min_shading, 
@@ -284,8 +363,11 @@ impl Renderer {
                 cross_hatching, 
                 color_shading, 
                 camera_position, 
-                false, 
-                self.projection
+                None, 
+                self.projection,
+                light_yaw,
+                light_pitch,
+                shadow_feathering
             );
         }
     }

@@ -112,6 +112,11 @@ fn main() -> Result<(), String> {
 
     let mut frame_start = Instant::now();
 
+    let mut light_yaw: f32 = 0.0;
+    let mut light_pitch: f32 = 0.0;
+
+    let mut shadow_feathering: i32 = 1;
+
     'running: loop {
         frame_start = Instant::now();
 
@@ -158,7 +163,10 @@ fn main() -> Result<(), String> {
             max_shading as f32, 
             cross_hatching_influence as f32, 
             color_shading_influence as f32,
-            camera_pos
+            camera_pos,
+            light_yaw.to_radians(),
+            light_pitch.to_radians(),
+            shadow_feathering
         );
 
         egui.run(|ctx| {
@@ -167,6 +175,9 @@ fn main() -> Result<(), String> {
                 ui.add(egui::Slider::new(&mut cross_hatching_influence, 0.0..=1.0).text("cross hatching"));
                 ui.add(egui::Slider::new(&mut color_shading_influence, 0.0..=1.0).text("color shading"));
                 ui.add(egui::Slider::new(&mut fps_target, 15..=1000).text("target fps"));
+                ui.add(egui::Slider::new(&mut light_yaw, 0.0..=360.0).text("light yaw"));
+                ui.add(egui::Slider::new(&mut light_pitch, 0.0..=360.0).text("light pitch"));
+                ui.add(egui::Slider::new(&mut shadow_feathering, 0..=5).text("shadow feathering"));
                 ui.label(format!("{} fps", fps));
             });
         });

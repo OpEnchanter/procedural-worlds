@@ -4,6 +4,7 @@ out vec4 FragColor;
 in vec3 fragNormal;
 in vec2 texCoord;
 in vec4 clipPos;
+in vec4 fragPosLightSpace;
 
 uniform mat4 view;
 uniform mat4 projection;
@@ -15,8 +16,36 @@ uniform float uMaxShading;
 
 uniform float uCrossHatching;
 uniform float uColorShading;
+uniform int shadowFeathering;
 
 uniform vec3 uCameraPosition;
+
+uniform vec3 uLightDir;
+
+uniform sampler2D shadowMap;
+
+float CalculateShadow(vec4 fragPosLightSpace, int featherKernelSize) {
+    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
+    projCoords = projCoords * 0.5 + 0.5;
+
+    float closestDepth = texture(shadowMap, projCoords.xy).r;
+    float currentDepth = projCoords.z;
+    if (currentDepth > 1.0 || projCoords.x > 1.0 || projCoords.x < 0.0 || projCoords.y > 1.0 || projCoords.y < 0.0) { return 0.0; }
+    float bias = max(0.005 * (1.0 - dot(fragNormal, uLightDir)), 0.0005);
+
+    float shadow = 0.0;
+    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
+
+    for (int x = -featherKernelSize; x <= featherKernelSize; ++x) {
+        for (int y = -featherKernelSize; y <= featherKernelSize; ++y) {
+            float pcfDepth = texture(shadowMap, projCoords.xy + vec2(x,y) * texelSize).r;
+            shadow += currentDepth - bias > pcfDepth ? 1.0 : 0.0;
+        }
+    }
+    shadow /= pow((2*shadowFeathering+1), 2);
+
+    return shadow;
+}
 
 float line(float position, float phase, float width, float aa) {
     float period = mod(position, phase);
@@ -26,12 +55,16 @@ float line(float position, float phase, float width, float aa) {
 
 void main() {
     vec3 N = fragNormal;
-    vec3 L = normalize(vec3(0.0,1.0,1.0));
+    vec3 L = normalize(uLightDir);
 
     float diffuse = max(0.01, max(0, dot(N, L)));
     float ambient = 0.1;
 
-    float spacing = mix(uMinShading, uMaxShading, min(1.0, diffuse + ambient));
+    float shadow = CalculateShadow(fragPosLightSpace, shadowFeathering);
+
+    float lightIntensity = (ambient + diffuse - shadow);
+
+    float spacing = mix(uMinShading, uMaxShading, min(1.0, ambient + diffuse));
     float width = 1.0;
     float aa = 0.0005;
 
@@ -40,11 +73,10 @@ void main() {
 
     float lines = line(x + y, spacing, width, aa);
     float lines2 = -1.0 + line(x - y, spacing, width, aa);
-    
 
     vec3 color = vec3(0.2, 0.8, 0.6) 
-        * mix(lines + lines2, 1.0, mix(diffuse, 1.0, 1.0 - uCrossHatching)) 
-        * mix(min(1.0, diffuse + ambient), 1.0, 1.0 - uColorShading);
+        * mix(lines + lines2, 1.0, mix(lightIntensity, 1.0, 1.0 - uCrossHatching)) 
+        * mix(min(1.0, lightIntensity), 1.0, 1.0 - uColorShading);
     // vec3 color = vec3(texCoord.x, 0.0, 0.0);
     FragColor = vec4(color, 1.0);
 }
