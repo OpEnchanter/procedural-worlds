@@ -57,7 +57,7 @@ void main() {
     vec3 N = fragNormal;
     vec3 L = normalize(uLightDir);
 
-    float diffuse = max(0.01, max(0, dot(N, L)));
+    float diffuse = max(0, dot(N, L));
     float ambient = 0.1;
 
     float shadow = CalculateShadow(fragPosLightSpace, shadowFeathering);
