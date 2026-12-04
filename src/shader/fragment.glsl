@@ -64,7 +64,7 @@ void main() {
 
     float lightIntensity = (ambient + diffuse - shadow);
 
-    float spacing = mix(uMinShading, uMaxShading, min(1.0, ambient + diffuse));
+    float spacing = mix(uMinShading, uMaxShading, max(0.0, min(1.0, lightIntensity)));
     float width = 1.0;
     float aa = 0.0005;
 
