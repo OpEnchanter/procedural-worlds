@@ -2,11 +2,9 @@ use nalgebra_glm as glm;
 use sdl2::event::Event;
 use sdl2::keyboard::{Keycode, Scancode};
 use std::time::{Duration, Instant};
-use glow::HasContext;
 
 use egui_sdl2::{egui, sdl2, EguiGlow};
 
-use std::fs;
 use std::sync::Arc;
 
 use crate::object::Object;
@@ -32,7 +30,6 @@ fn main() -> Result<(), String> {
     // Define camera matrices
     let mut view;
 
-    let timer = renderer.sdl_context.timer()?;
     let mut event_pump = renderer.sdl_context.event_pump()?;
 
     // Make objects!
@@ -87,12 +84,14 @@ fn main() -> Result<(), String> {
 
     let mut fps_target = 60;
 
-    let mut frame_start = Instant::now();
+    let mut frame_start: Instant;
 
     let mut light_yaw: f32 = 0.0;
     let mut light_pitch: f32 = 0.0;
 
     let mut shadow_feathering: i32 = 1;
+
+    let mut sensitivity: f32 = 1.0;
 
     'running: loop {
         frame_start = Instant::now();
@@ -109,8 +108,8 @@ fn main() -> Result<(), String> {
                 } => {mouse_captured = !mouse_captured; renderer.sdl_context.mouse().set_relative_mouse_mode(mouse_captured);},
                 Event::MouseMotion { xrel, yrel, .. } => {
                     if mouse_captured {
-                        camera_target = glm::rotate_vec3(&camera_target, (-xrel as f32) / 180.0, &glm::vec3(0.0, 1.0, 0.0));
-                        camera_target = glm::rotate_vec3(&camera_target, (-yrel as f32) / 180.0, &camera_right);
+                        camera_target = glm::rotate_vec3(&camera_target, (-xrel as f32) / 180.0 * sensitivity, &glm::vec3(0.0, 1.0, 0.0));
+                        camera_target = glm::rotate_vec3(&camera_target, (-yrel as f32) / 180.0 * sensitivity, &camera_right);
                         camera_target = glm::normalize(&camera_target);
                     }
                 }
@@ -155,6 +154,7 @@ fn main() -> Result<(), String> {
                 ui.add(egui::Slider::new(&mut light_yaw, 0.0..=360.0).text("light yaw"));
                 ui.add(egui::Slider::new(&mut light_pitch, 0.0..=360.0).text("light pitch"));
                 ui.add(egui::Slider::new(&mut shadow_feathering, 0..=5).text("shadow feathering"));
+                ui.add(egui::Slider::new(&mut sensitivity, 0.0..=1.0).text("look sensitivity"));
                 ui.label(format!("{} fps", fps));
             });
         });

@@ -1,8 +1,5 @@
-use nalgebra_glm::{self as glm, vec3};
-use std::fs::{ File, read_to_string };
-use std::io::BufReader;
-use obj::{load_obj, Obj, TexturedVertex};
-use glow::{HasContext, NativeFramebuffer, NativeProgram, NativeTexture, PixelUnpackData};
+use nalgebra_glm as glm;
+use glow::{HasContext, NativeFramebuffer, NativeTexture, PixelUnpackData};
 use sdl2::video;
 use std::sync::Arc;
 
@@ -128,16 +125,16 @@ impl Renderer {
                 self.gl.bind_vertex_array(Some(object.vao));
 
                 cur_shader.set_uniform("uCrossHatching", cross_hatching as f32);
-                cur_shader.set_uniform("uColorShading", cross_hatching as f32);
-                cur_shader.set_uniform("uMinShading", cross_hatching as f32);
-                cur_shader.set_uniform("uMaxShading", cross_hatching as f32);
+                cur_shader.set_uniform("uColorShading", color_shading as f32);
+                cur_shader.set_uniform("uMinShading", min_shading as f32);
+                cur_shader.set_uniform("uMaxShading", max_shading as f32);
 
                 let (w, h) = self.window.drawable_size();
                 cur_shader.set_uniform("uWindowSize", glm::vec2(w as f32, h as f32));
 
                 cur_shader.set_uniform("model", object.model);
-                cur_shader.set_uniform("model", view_matrix);
-                cur_shader.set_uniform("model", projection_matrix);
+                cur_shader.set_uniform("view", view_matrix);
+                cur_shader.set_uniform("projection", projection_matrix);
 
                 cur_shader.set_uniform("uCameraPosition", camera_position);
 
