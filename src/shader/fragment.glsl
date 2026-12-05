@@ -74,8 +74,8 @@ void main() {
     float lines = line(x + y, spacing, width, aa);
     float lines2 = -1.0 + line(x - y, spacing, width, aa);
 
-    vec3 color = vec3(0.2, 0.8, 0.6) 
-        * mix(lines + lines2, 1.0, mix(lightIntensity, 1.0, 1.0 - uCrossHatching)) 
+    vec3 color = vec3(0.2, 0.8, 0.6)
+        * mix(lines + lines2, 1.0, mix(lightIntensity, 1.0, 1.0 - uCrossHatching))
         * mix(min(1.0, lightIntensity), 1.0, 1.0 - uColorShading);
     // vec3 color = vec3(texCoord.x, 0.0, 0.0);
     FragColor = vec4(color, 1.0);

@@ -7,43 +7,22 @@ use glow::HasContext;
 use egui_sdl2::{egui, sdl2, EguiGlow};
 
 use std::fs;
+use std::sync::Arc;
+
+use crate::object::Object;
+use crate::shader::Shader;
 
 mod rendering;
+mod shader;
+mod uniform;
+mod object;
 
 fn main() -> Result<(), String> {
     println!("Hello, world!");
 
     let mut renderer = rendering::Renderer::new("Window", [800, 600], 90.0, 0.01, 1000.0)?;
 
-    let vertex_shader_src = fs::read_to_string("src/shader/vertex.glsl").map_err(|e| e.to_string())?;
-    let fragment_shader_src = fs::read_to_string("src/shader/fragment.glsl").map_err(|e| e.to_string())?;
-
-    let program = unsafe {
-        let vs = renderer.gl.create_shader(glow::VERTEX_SHADER)?;
-        renderer.gl.shader_source(vs, &vertex_shader_src);
-        renderer.gl.compile_shader(vs);
-        if !renderer.gl.get_shader_compile_status(vs) {
-            let log = renderer.gl.get_shader_info_log(vs);
-            return Err(format!("Vert shader failed:\n{log}"))
-        }
-
-        let fs = renderer.gl.create_shader(glow::FRAGMENT_SHADER)?;
-        renderer.gl.shader_source(fs, &fragment_shader_src);
-        renderer.gl.compile_shader(fs);
-        if !renderer.gl.get_shader_compile_status(fs) {
-            let log = renderer.gl.get_shader_info_log(fs);
-            return Err(format!("Frag shader failed:\n{log}"))
-        }
-
-        let program = renderer.gl.create_program()?;
-        renderer.gl.attach_shader(program, vs);
-        renderer.gl.attach_shader(program, fs);
-        renderer.gl.link_program(program);
-        renderer.gl.delete_shader(vs);
-        renderer.gl.delete_shader(fs);
-
-        program
-    };
+    let shader = Arc::new(Shader::new("src/shader/vertex.glsl", "src/shader/fragment.glsl", renderer.gl.clone())?);
 
     // Create camera
     let mut camera_pos = glm::vec3(0.0, 0.0, 5.0);
@@ -57,34 +36,34 @@ fn main() -> Result<(), String> {
     let mut event_pump = renderer.sdl_context.event_pump()?;
 
     // Make objects!
-    renderer.add_object(rendering::Object::new(
+    renderer.add_object(Object::new(
         "src/model/smooth_ball.obj",
-        &renderer.gl,
-        program,
+        renderer.gl.clone(),
+        shader.clone(),
         glm::vec3(0.0, 0.0, 0.0),
         glm::vec3(0.0, 0.0, 0.0)
     )?);
 
-    renderer.add_object(rendering::Object::new(
+    renderer.add_object(Object::new(
         "src/model/cube.obj",
-        &renderer.gl,
-        program,
+        renderer.gl.clone(),
+        shader.clone(),
         glm::vec3(-1.0, 0.0, 0.0),
         glm::vec3(0.0, 45.0, 15.0)
     )?);
 
-    renderer.add_object(rendering::Object::new(
+    renderer.add_object(Object::new(
         "src/model/suzanne.obj",
-        &renderer.gl,
-        program,
+        renderer.gl.clone(),
+        shader.clone(),
         glm::vec3(-5.0, -0.2, 1.0),
         glm::vec3(0.0, 45.0, 15.0)
     )?);
 
-    renderer.add_object(rendering::Object::new(
+    renderer.add_object(Object::new(
         "src/model/floor.obj",
-        &renderer.gl,
-        program,
+        renderer.gl.clone(),
+        shader.clone(),
         glm::vec3(0.0, -1.0, 0.0),
         glm::vec3(0.0, 0.0, 0.0)
     )?);
@@ -96,8 +75,6 @@ fn main() -> Result<(), String> {
 
     let mut min_shading = 2.0;
     let mut max_shading = 9.5;
-
-    let bg_color: [f32; 3] = [0.1, 0.2, 0.3];
 
     let mut cross_hatching_influence: f32 = 1.0;
     let mut color_shading_influence: f32 = 0.1;
