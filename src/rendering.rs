@@ -172,7 +172,6 @@ impl Renderer {
             self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
 
             self.gl.enable(glow::DEPTH_TEST);
-            self.gl.enable(glow::CULL_FACE);
 
             self.gl.viewport(0, 0, self.shadow_map_size[0], self.shadow_map_size[1]);
 

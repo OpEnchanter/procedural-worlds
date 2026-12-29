@@ -1,19 +1,27 @@
-use nalgebra_glm as glm;
+use nalgebra_glm::{self as glm, Vec3, vec3};
 use sdl2::event::Event;
 use sdl2::keyboard::{Keycode, Scancode};
+use sdl2::render;
 use std::time::{Duration, Instant};
+use std::vec;
 
 use egui_sdl2::{egui, sdl2, EguiGlow};
 
 use std::sync::Arc;
 
-use crate::object::Object;
+use fastnoise_lite::{FastNoiseLite, NoiseType};
+
+use crate::object::{Object, ObjectBuilder};
+use crate::polygoniser::plane_data;
 use crate::shader::Shader;
+use crate::chunk::gen_chunk;
 
 mod rendering;
 mod shader;
 mod uniform;
 mod object;
+mod polygoniser;
+mod chunk;
 
 fn main() -> Result<(), String> {
     println!("Hello, world!");
@@ -33,45 +41,52 @@ fn main() -> Result<(), String> {
     let mut event_pump = renderer.sdl_context.event_pump()?;
 
     // Make objects!
-    renderer.add_object(Object::new(
-        "src/model/smooth_ball.obj",
-        renderer.gl.clone(),
-        shader.clone(),
-        glm::vec3(0.0, 0.0, 0.0),
-        glm::vec3(0.0, 0.0, 0.0)
-    )?);
+//    renderer.add_object(
+//        ObjectBuilder::new(renderer.gl.clone())
+//            .load_model_obj("src/model/smooth_ball.obj")
+//            .set_position(-3.0, 0.0, 0.0)
+//            .build()
+//    );
 
-    renderer.add_object(Object::new(
-        "src/model/cube.obj",
-        renderer.gl.clone(),
-        shader.clone(),
-        glm::vec3(-1.0, 0.0, 0.0),
-        glm::vec3(0.0, 45.0, 15.0)
-    )?);
+    // Marching cubes objects
+    let mut noise: Arc<FastNoiseLite> = Arc::new(FastNoiseLite::new());
+    Arc::get_mut(&mut noise).unwrap_or_else(|| panic!("Noise failed to load.")).set_noise_type(Some(NoiseType::Perlin));
 
-    renderer.add_object(Object::new(
-        "src/model/suzanne.obj",
-        renderer.gl.clone(),
-        shader.clone(),
-        glm::vec3(-5.0, -0.2, 1.0),
-        glm::vec3(0.0, 45.0, 15.0)
-    )?);
+    let field_positions = [
+        // Cube's bottom vertices
+        vec3(-1.0, -1.0, 1.0),
+        vec3(1.0, -1.0, 1.0),
+        vec3(1.0, -1.0, -1.0),
+        vec3(-1.0, -1.0, -1.0),
 
-    renderer.add_object(Object::new(
-        "src/model/floor.obj",
-        renderer.gl.clone(),
-        shader.clone(),
-        glm::vec3(0.0, -1.0, 0.0),
-        glm::vec3(0.0, 0.0, 0.0)
-    )?);
+
+        // Top vertices
+        vec3(-1.0, 1.0, 1.0),
+        vec3(1.0, 1.0, 1.0),
+        vec3(1.0, 1.0, -1.0),
+        vec3(-1.0, 1.0, -1.0)
+    ];
+
+    for x in 0..16 {
+        for y in 0..1 {
+            for z in 0..16 {
+                let c = gen_chunk(vec3(x as f32*16.0,y as f32*16.0,z as f32*16.0), noise.clone(), field_positions, renderer.gl.clone());
+                if (c.vertices.len() > 0) {
+                    renderer.add_object(
+                        c
+                    );
+                }
+            }
+        }
+    }
 
     // GUI
     let mut egui = EguiGlow::new(&renderer.window, renderer.gl.clone(), None, true);
 
     let mut mouse_captured = true;
 
-    let mut min_shading = 2.0;
-    let mut max_shading = 9.5;
+    let mut min_shading = 5.0;
+    let mut max_shading = 20.0;
 
     let mut cross_hatching_influence: f32 = 1.0;
     let mut color_shading_influence: f32 = 0.1;
@@ -86,12 +101,12 @@ fn main() -> Result<(), String> {
 
     let mut frame_start: Instant;
 
-    let mut light_yaw: f32 = 0.0;
-    let mut light_pitch: f32 = 0.0;
+    let mut light_yaw: f32 = 25.0;
+    let mut light_pitch: f32 = 50.0;
 
     let mut shadow_feathering: i32 = 1;
 
-    let mut sensitivity: f32 = 1.0;
+    let mut sensitivity: f32 = 0.15;
 
     'running: loop {
         frame_start = Instant::now();
@@ -174,7 +189,7 @@ fn main() -> Result<(), String> {
             fps_start = Instant::now();
         }
 
-        std::thread::sleep(Duration::from_millis((1000.0 - frame_start.elapsed().as_millis() as f32) as u64 / fps_target as u64));
+        //std::thread::sleep(Duration::from_millis((1000.0 - frame_start.elapsed().as_millis() as f32) as u64 / fps_target as u64));
     }
 
     Ok(())

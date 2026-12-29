@@ -1,11 +1,92 @@
-use std::{fs::File, io::BufReader};
+use std::{fs::File, io::BufReader, panic};
 
-use nalgebra_glm as glm;
+use nalgebra_glm::{self as glm, Vec3};
 use obj::{Obj, TexturedVertex, load_obj};
 use std::sync::Arc;
 use glow::HasContext;
 
 use crate::shader::Shader;
+
+// Object builder
+pub struct ObjectBuilder {
+    vertices: Vec<f32>,
+    indices: Vec<u16>,
+    shader: Arc<Shader>,
+    position: glm::Vec3,
+    rotation: glm::Vec3,
+    gl: Arc<glow::Context>
+}
+impl ObjectBuilder {
+    pub fn new(gl: Arc<glow::Context>) -> Self {
+        // Initialize object default shader
+        let shader = Arc::new(Shader::new("src/shader/vertex.glsl", "src/shader/fragment.glsl", gl.clone()).unwrap_or_else(|e| panic!("Shader init failed {e}")));
+
+        Self {
+            vertices: Vec::new(),
+            indices: Vec::new(),
+            shader,
+            position: Vec3::new(0.0,0.0,0.0),
+            rotation: Vec3::new(0.0,0.0,0.0),
+            gl: gl.clone()
+        }
+    }
+
+    pub fn load_model(mut self, vertices: Vec<f32>, indices: Vec<u16>) -> Self {
+        self.vertices = vertices;
+        self.indices = indices;
+        self
+    }
+
+    pub fn load_model_obj(mut self, path: &str) -> Self {
+        let input = BufReader::new(File::open(path).unwrap_or_else(|e| panic!("File failed to open; {e}")));
+        let obj: Obj<TexturedVertex> = load_obj(input).unwrap_or_else(|e| panic!("OBJ failed to read; {e}"));
+
+        let vertices: Vec<f32> = obj.vertices
+            .iter()
+            .flat_map(|v| [
+                v.position[0], v.position[1], v.position[2],
+                v.normal[0],   v.normal[1],   v.normal[2],
+                v.texture[0],  v.texture[1]
+            ])
+            .collect();
+
+        let indices: Vec<u16> = obj.indices;
+
+        self.vertices = vertices;
+        self.indices = indices;
+        self
+    }
+
+    pub fn set_shader(mut self, shader: Arc<Shader>) -> Self {
+        self.shader = shader;
+        self
+    }
+
+    pub fn set_position(mut self, x: f32, y: f32, z: f32) -> Self {
+        self.position.x = x;
+        self.position.y = y;
+        self.position.z = z;
+        self
+    }
+
+    pub fn set_rotation(mut self, x: f32, y: f32, z: f32) -> Self {
+        self.rotation.x = x;
+        self.rotation.y = y;
+        self.rotation.z = z;
+        self
+    }
+
+    pub fn build(self) -> Object {
+        Object::new(
+            self.vertices,
+            self.indices,
+            self.gl.clone(),
+            self.shader,
+            self.position,
+            self.rotation
+        ).unwrap_or_else(|e| panic!("Object failed to initialize; {e}"))
+    }
+}
 
 // Objects
 pub struct Object {
@@ -25,20 +106,7 @@ pub struct Object {
 }
 
 impl Object {
-    pub fn new(path: &str, gl: Arc<glow::Context>, shader: Arc<Shader>, position: glm::Vec3, rotation: glm::Vec3) -> Result<Self, String> {
-        let input = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
-        let obj: Obj<TexturedVertex> = load_obj(input).map_err(|e| e.to_string())?;
-
-        let vertices: Vec<f32> = obj.vertices
-            .iter()
-            .flat_map(|v| [
-                v.position[0], v.position[1], v.position[2],
-                v.normal[0],   v.normal[1],   v.normal[2],
-                v.texture[0],  v.texture[1]
-            ])
-            .collect();
-
-        let indices: Vec<u16> = obj.indices;
+    pub fn new(vertices: Vec<f32>, indices: Vec<u16>, gl: Arc<glow::Context>, shader: Arc<Shader>, position: glm::Vec3, rotation: glm::Vec3) -> Result<Self, String> {
 
         let (vao, vbo, ebo) = unsafe {
             // Create VAO, VBO, and EBO
