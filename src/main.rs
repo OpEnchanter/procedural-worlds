@@ -42,7 +42,7 @@ fn main() -> Result<(), String> {
     let mut event_pump = renderer.sdl_context.event_pump()?;
 
     // Make objects!
-    for x in 0..10 {
+    for x in 0..0 {
         for y in 0..10 {
             renderer.add_object(
                 ObjectBuilder::new(renderer.gl.clone())
@@ -73,9 +73,9 @@ fn main() -> Result<(), String> {
         vec3(-1.0, 1.0, -1.0)
     ];
 
-    for x in 0..0 {
+    for x in 0..10 {
         for y in 0..1 {
-            for z in 0..1 {
+            for z in 0..10 {
                 let c = gen_chunk(vec3(x as f32*64.0,y as f32*64.0,z as f32*64.0), noise.clone(), field_positions, renderer.gl.clone());
                 if (c.vertices.len() > 0) {
                     renderer.add_object(
