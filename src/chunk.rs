@@ -10,15 +10,15 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
     let mut chunk_verts: Vec<f32> = vec![];
     let mut chunk_indcs: Vec<u16> = vec![];
 
-    for x in 0..=16{
-        for y in 0..=16 {
-            for z in 0..=16 {
+    for x in 0..=32{
+        for y in 0..=32 {
+            for z in 0..=32 {
                 let mut field: [f32; 8] = [0.0; 8];
                 for i in 0..=7 {
                     let n = (noise.get_noise_2d(
-                        (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 10.0,
-                        (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 10.0,
-                    ) + 1.0) * 5.0;
+                        (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 1.0,
+                        (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 1.0,
+                    ) + 1.0) * 20.0;
                     field[i] = (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) - n;
                 }
 

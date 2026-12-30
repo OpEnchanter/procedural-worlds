@@ -1,6 +1,6 @@
-use std::fs;
+use std::{collections::HashMap, fs};
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use glow::{self, HasContext};
 
 use crate::uniform;
@@ -8,6 +8,8 @@ use crate::uniform;
 pub struct Shader {
     pub program: glow::NativeProgram,
     pub gl: Arc<glow::Context>,
+
+    uniform_cache: Mutex<HashMap<String, Option<glow::UniformLocation>>>
 }
 
 impl Shader {
@@ -45,12 +47,17 @@ impl Shader {
             program
         };
 
-        return Ok(Self { program, gl: gl.clone() })
+        return Ok(Self { program, gl: gl.clone(), uniform_cache: Mutex::new(HashMap::new()) })
     }
 
     pub fn set_uniform(&self, name: &str, value: impl uniform::Uniform) {
         unsafe {
-            let uniform_loc = self.gl.get_uniform_location(self.program, &name);
+            let mut cache = self.uniform_cache.lock().unwrap();
+            let uniform_loc = cache
+                .entry(name.to_string())
+                .or_insert_with(||
+                    self.gl.get_uniform_location(self.program, &name)
+                );
             value.write(self.gl.clone(), uniform_loc.as_ref());
         }
     }

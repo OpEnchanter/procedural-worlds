@@ -1,3 +1,4 @@
+use egui_sdl2::egui::epaint::color;
 use nalgebra_glm::{self as glm, Vec3, vec3};
 use sdl2::event::Event;
 use sdl2::keyboard::{Keycode, Scancode};
@@ -41,16 +42,21 @@ fn main() -> Result<(), String> {
     let mut event_pump = renderer.sdl_context.event_pump()?;
 
     // Make objects!
-//    renderer.add_object(
-//        ObjectBuilder::new(renderer.gl.clone())
-//            .load_model_obj("src/model/smooth_ball.obj")
-//            .set_position(-3.0, 0.0, 0.0)
-//            .build()
-//    );
+    for x in 0..10 {
+        for y in 0..10 {
+            renderer.add_object(
+                ObjectBuilder::new(renderer.gl.clone())
+                    .load_model_obj("src/model/smooth_ball.obj")
+                    .set_position(x as f32 * 5.0, 0.0, y as f32 * 5.0)
+                    .set_shader(shader.clone())
+                    .build()
+            );
+        }
+    }
 
     // Marching cubes objects
     let mut noise: Arc<FastNoiseLite> = Arc::new(FastNoiseLite::new());
-    Arc::get_mut(&mut noise).unwrap_or_else(|| panic!("Noise failed to load.")).set_noise_type(Some(NoiseType::Perlin));
+    Arc::get_mut(&mut noise).unwrap_or_else(|| panic!("Noise failed to load.")).set_noise_type(Some(NoiseType::Cellular));
 
     let field_positions = [
         // Cube's bottom vertices
@@ -67,10 +73,10 @@ fn main() -> Result<(), String> {
         vec3(-1.0, 1.0, -1.0)
     ];
 
-    for x in 0..16 {
+    for x in 0..0 {
         for y in 0..1 {
-            for z in 0..16 {
-                let c = gen_chunk(vec3(x as f32*16.0,y as f32*16.0,z as f32*16.0), noise.clone(), field_positions, renderer.gl.clone());
+            for z in 0..1 {
+                let c = gen_chunk(vec3(x as f32*64.0,y as f32*64.0,z as f32*64.0), noise.clone(), field_positions, renderer.gl.clone());
                 if (c.vertices.len() > 0) {
                     renderer.add_object(
                         c
@@ -148,16 +154,21 @@ fn main() -> Result<(), String> {
         // Update view matrix
         view = glm::look_at(&camera_pos, &(camera_pos + camera_target), &up);
 
+        shader.use_program();
+        shader.set_uniform("uCrossHatching", cross_hatching_influence as f32);
+        shader.set_uniform("uColorShading", color_shading_influence as f32);
+        shader.set_uniform("uMinShading", min_shading as f32);
+        shader.set_uniform("uMaxShading", max_shading as f32);
+
+        shader.set_uniform("uLightDir", glm::vec3(light_pitch.cos() * light_yaw.cos(), light_pitch.sin(), light_pitch.cos() * light_yaw.sin()));
+
+        shader.set_uniform("shadowMap", 0);
+        shader.set_uniform("shadowFeathering", shadow_feathering);
+
         renderer.render(
             view,
-            min_shading as f32,
-            max_shading as f32,
-            cross_hatching_influence as f32,
-            color_shading_influence as f32,
-            camera_pos,
             light_yaw.to_radians(),
-            light_pitch.to_radians(),
-            shadow_feathering
+            light_pitch.to_radians()
         );
 
         egui.run(|ctx| {

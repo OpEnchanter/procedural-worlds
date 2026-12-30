@@ -1,3 +1,4 @@
+use egui_sdl2::egui::epaint::color;
 use nalgebra_glm as glm;
 use glow::{HasContext, NativeFramebuffer, NativeTexture, PixelUnpackData};
 use sdl2::video;
@@ -98,25 +99,22 @@ impl Renderer {
     fn render_pass(
         &self,
         view_matrix: glm::Mat4,
-        min_shading: f32,
-        max_shading: f32,
-        cross_hatching: f32,
-        color_shading: f32,
-        camera_position: glm::Vec3,
         shader: Option<Arc<Shader>>,
         projection_matrix: glm::Mat4,
-        light_yaw: f32,
-        light_pitch: f32,
-        shadow_feathering: i32
     ) {
         unsafe {
+            let global_shader: Option<Arc<Shader>> = match &shader {
+                Some(n) => {
+                    n.use_program();
+                    Some(Arc::clone(&n))
+                },
+                None => { None }
+            };
+
             // Loop through every object, uploading necesarry data and rendering
             for object in &self.objects {
-                let cur_shader: Arc<Shader> = match &shader {
-                    Some(n) => {
-                        n.use_program();
-                        Arc::clone(&n)
-                    },
+                let cur_shader: Arc<Shader> = match &global_shader {
+                    Some(n) => { Arc::clone(n) },
                     None => {
                         object.shader.use_program();
                         Arc::clone(&object.shader)
@@ -124,26 +122,9 @@ impl Renderer {
                 };
                 self.gl.bind_vertex_array(Some(object.vao));
 
-                cur_shader.set_uniform("uCrossHatching", cross_hatching as f32);
-                cur_shader.set_uniform("uColorShading", color_shading as f32);
-                cur_shader.set_uniform("uMinShading", min_shading as f32);
-                cur_shader.set_uniform("uMaxShading", max_shading as f32);
-
-                let (w, h) = self.window.drawable_size();
-                cur_shader.set_uniform("uWindowSize", glm::vec2(w as f32, h as f32));
-
                 cur_shader.set_uniform("model", object.model);
                 cur_shader.set_uniform("view", view_matrix);
                 cur_shader.set_uniform("projection", projection_matrix);
-
-                cur_shader.set_uniform("uCameraPosition", camera_position);
-
-                cur_shader.set_uniform("uLightDir", glm::vec3(light_pitch.cos() * light_yaw.cos(), light_pitch.sin(), light_pitch.cos() * light_yaw.sin()));
-
-                cur_shader.set_uniform("lightSpaceMatrix", self.light_projection * self.light_view);
-
-                cur_shader.set_uniform("shadowMap", 0);
-                cur_shader.set_uniform("shadowFeathering", shadow_feathering);
 
                 // Draw object
                 self.gl.draw_elements(glow::TRIANGLES, object.indices.len() as i32, glow::UNSIGNED_SHORT, 0);
@@ -154,14 +135,8 @@ impl Renderer {
     pub fn render(
         &mut self,
         view_matrix: glm::Mat4,
-        min_shading: f32,
-        max_shading: f32,
-        cross_hatching: f32,
-        color_shading: f32,
-        camera_position: glm::Vec3,
         light_yaw: f32,
         light_pitch: f32,
-        shadow_feathering: i32
     ) {
         unsafe {
             self.light_view = glm::look_at(
@@ -178,18 +153,14 @@ impl Renderer {
             self.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.depth_map_fbo));
             self.gl.clear(glow::DEPTH_BUFFER_BIT);
             self.gl.cull_face(glow::BACK);
+
+            self.depth_shader.use_program();
+            self.depth_shader.set_uniform("lightSpaceMatrix", self.light_projection * self.light_view);
+
             self.render_pass(
                 view_matrix,
-                min_shading,
-                max_shading,
-                cross_hatching,
-                color_shading,
-                camera_position,
                 Some(self.depth_shader.clone()),
                 self.light_projection,
-                light_yaw,
-                light_pitch,
-                shadow_feathering
             );
 
             self.gl.bind_framebuffer(glow::FRAMEBUFFER, None);
@@ -200,16 +171,8 @@ impl Renderer {
             self.gl.cull_face(glow::BACK);
             self.render_pass(
                 view_matrix,
-                min_shading,
-                max_shading,
-                cross_hatching,
-                color_shading,
-                camera_position,
                 None,
                 self.projection,
-                light_yaw,
-                light_pitch,
-                shadow_feathering
             );
         }
     }

@@ -1,4 +1,4 @@
-use std::{fs::File, io::BufReader, panic};
+use std::{collections::HashMap, fs::File, io::BufReader, panic};
 
 use nalgebra_glm::{self as glm, Vec3};
 use obj::{Obj, TexturedVertex, load_obj};
@@ -103,6 +103,7 @@ pub struct Object {
 
     position: glm::Vec3,
     rotation: glm::Vec3,
+
 }
 
 impl Object {
