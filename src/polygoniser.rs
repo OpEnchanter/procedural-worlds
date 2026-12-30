@@ -364,6 +364,33 @@ pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32) ->
         indices.push(vertices.iter().position(|f| f.edge_index == i).unwrap_or_else(|| panic!("Vertex does not exist.")) as u16);
     }
 
+    for tri in indices.chunks_exact(3) {
+        let mut verts: Vec<vertex> = vec![
+            vertices[TryInto::<usize>::try_into(tri[0]).expect("Failed to convert index.")],
+            vertices[TryInto::<usize>::try_into(tri[1]).expect("Failed to convert index.")],
+            vertices[TryInto::<usize>::try_into(tri[2]).expect("Failed to convert index.")]
+        ];
+
+        println!("{:#?}", vertices);
+
+        for i in 0..3 {
+            let mut temp_v = verts.clone();
+            let mut idx = 0;
+            temp_v.retain(|_| {
+                let keep = idx == i;
+                idx += 1;
+                keep
+            });
+
+            let v1 = verts[i].position - temp_v[0].position;
+            let v2 = temp_v[1].position - verts[i].position;
+
+            let n = glm::cross(&v1, &v2);
+
+            verts[i].normal = n;
+        }
+    }
+
     plane_data { vertices: vertices, indices: indices }
 }
 
