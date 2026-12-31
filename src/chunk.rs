@@ -10,25 +10,20 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
     let mut chunk_verts: Vec<f32> = vec![];
     let mut chunk_indcs: Vec<u16> = vec![];
 
-    for x in 0..=32{
-        for y in 0..=32 {
-            for z in 0..=32 {
+    for x in 0..=16{
+        for y in 0..=16 {
+            for z in 0..=16 {
                 let mut field: [f32; 8] = [0.0; 8];
                 for i in 0..=7 {
-                    let n = (noise.get_noise_2d(
-                        (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 1.0,
-                        (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 1.0,
-                    ) + 1.0) * 20.0;
-                    field[i] = (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) - n;
+                    let n = noise.get_noise_3d(
+                        (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 2.0,
+                        (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) * 2.0,
+                        (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 2.0,
+                    );
+                    field[i] = n;
                 }
 
-                let mut in_v = field.clone().to_vec();
-                in_v.retain(|f| *f < 0.0);
-
-                let mut out_v = field.clone().to_vec();
-                out_v.retain(|f| *f > 0.0);
-
-                if !(out_v.len() == 0 || in_v.len() == 0) {
+                if !(field.iter().all(|f| *f < 0.0) || field.iter().all(|f| *f > 0.0)) {
                     let mut mesh = polygoniser::polygonise(field, voxel_shape, 0.0);
 
                     for v in &mut mesh.vertices {
@@ -46,7 +41,7 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                     ]).collect();
 
                     for v in &mut mesh.indices {
-                        *v += chunk_verts.len() as u16 / 8;
+                        *v += (chunk_verts.len() / 8) as u16;
                     }
 
                     chunk_verts.append(&mut vertices_flat);

@@ -1,4 +1,4 @@
-use nalgebra_glm::{self as glm, Vec3};
+use nalgebra_glm::{self as glm, Vec3, vec3};
 
 const EDGE_VERTEX: [[i16;2]; 12] = [
     [0, 1],
@@ -365,29 +365,15 @@ pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32) ->
     }
 
     for tri in indices.chunks_exact(3) {
-        let mut verts: Vec<vertex> = vec![
-            vertices[TryInto::<usize>::try_into(tri[0]).expect("Failed to convert index.")],
-            vertices[TryInto::<usize>::try_into(tri[1]).expect("Failed to convert index.")],
-            vertices[TryInto::<usize>::try_into(tri[2]).expect("Failed to convert index.")]
-        ];
+        let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
 
-        println!("{:#?}", vertices);
+        let v1 = vertices[a].position - vertices[c].position;
+        let v2 = vertices[b].position - vertices[a].position;
 
-        for i in 0..3 {
-            let mut temp_v = verts.clone();
-            let mut idx = 0;
-            temp_v.retain(|_| {
-                let keep = idx == i;
-                idx += 1;
-                keep
-            });
+        let n = glm::cross(&v1, &v2);
 
-            let v1 = verts[i].position - temp_v[0].position;
-            let v2 = temp_v[1].position - verts[i].position;
-
-            let n = glm::cross(&v1, &v2);
-
-            verts[i].normal = n;
+        for i in [a, b, c] {
+            vertices[i].normal = n;
         }
     }
 
@@ -399,6 +385,10 @@ fn interpolate_vertex(iso: f32, p1: glm::Vec3, p2: glm::Vec3, v1: f32, v2: f32) 
     if (iso - v2).abs() < 0.00001 { return p2 }
 
     let scalar = (iso - v1) / (v2 - v1);
+
+    if scalar > 1.0 || scalar < 0.0 {
+        println!("Scalar out of bounds!")
+    }
 
     let int_p = glm::vec3(
         p1.x + scalar * (p2.x - p1.x),

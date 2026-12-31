@@ -16,7 +16,7 @@ out vec3 fragPos;
 out vec4 clipPos;
 
 void main() {
-    fragNormal = mat3(model) * aNormal;
+    fragNormal = mat3(model) * normalize(aNormal);
     fragPos = vec3(model * vec4(aPos, 1.0));
     fragPosLightSpace = lightSpaceMatrix * vec4(fragPos, 1.0);
     clipPos = projection * view * vec4(fragPos, 1.0);

@@ -1,5 +1,5 @@
 use egui_sdl2::egui::epaint::color;
-use nalgebra_glm::{self as glm, Vec3, vec3};
+use nalgebra_glm::{self as glm, Vec3, vec2, vec3};
 use sdl2::event::Event;
 use sdl2::keyboard::{Keycode, Scancode};
 use sdl2::render;
@@ -54,9 +54,25 @@ fn main() -> Result<(), String> {
         }
     }
 
+    renderer.add_object(
+        ObjectBuilder::new(renderer.gl.clone())
+            .load_model_obj("src/model/smooth_ball.obj")
+            .set_position(20.0, 0.0, 0.0)
+            .set_shader(shader.clone())
+            .build()
+    );
+
+    renderer.add_object(
+        ObjectBuilder::new(renderer.gl.clone())
+            .load_model_obj("src/model/smooth_ball.obj")
+            .set_position(0.0, 0.0, 20.0)
+            .set_shader(shader.clone())
+            .build()
+    );
+
     // Marching cubes objects
     let mut noise: Arc<FastNoiseLite> = Arc::new(FastNoiseLite::new());
-    Arc::get_mut(&mut noise).unwrap_or_else(|| panic!("Noise failed to load.")).set_noise_type(Some(NoiseType::Cellular));
+    Arc::get_mut(&mut noise).unwrap_or_else(|| panic!("Noise failed to load.")).set_noise_type(Some(NoiseType::Perlin));
 
     let field_positions = [
         // Cube's bottom vertices
@@ -73,11 +89,13 @@ fn main() -> Result<(), String> {
         vec3(-1.0, 1.0, -1.0)
     ];
 
-    for x in 0..10 {
-        for y in 0..1 {
-            for z in 0..10 {
-                let c = gen_chunk(vec3(x as f32*64.0,y as f32*64.0,z as f32*64.0), noise.clone(), field_positions, renderer.gl.clone());
-                if (c.vertices.len() > 0) {
+    let worldgen_size: [i8; 2] = [10, 10];
+
+    for x in 0..worldgen_size[0] {
+        for y in 0..3 {
+            for z in 0..worldgen_size[1] {
+                let c = gen_chunk(vec3(x as f32*32.0,y as f32*32.0,z as f32*32.0), noise.clone(), field_positions, renderer.gl.clone());
+                if c.vertices.len() > 0 {
                     renderer.add_object(
                         c
                     );
