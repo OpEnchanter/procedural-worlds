@@ -391,7 +391,7 @@ pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32) ->
         }
     }
 
-    plane_data { vertices: vertices, indices: indices }
+    plane_data { vertices, indices }
 }
 
 fn interpolate_vertex(iso: f32, p1: glm::Vec3, p2: glm::Vec3, v1: f32, v2: f32) -> glm::Vec3 {

@@ -37,7 +37,7 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                         ((noise.get_noise_2d(
                             (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 10.0,
                             (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 10.0,
-                        ) + 1.0) / 2.0 * 2.0) +
+                        ) + 1.0) ) +
                         64.0
                     } else { 64.0 };
 
@@ -47,6 +47,11 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                             (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 0.5,
                             (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) * 0.5,
                             (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 0.5,
+                        ) * 2.0 +
+                        noise.get_noise_3d(
+                            (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 2.0,
+                            (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) * 2.0,
+                            (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 2.0,
                         ) * 2.0 +
                         noise.get_noise_3d(
                             (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 2.0,

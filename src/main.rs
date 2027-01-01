@@ -90,26 +90,26 @@ fn main() -> Result<(), String> {
         vec3(-1.0, 1.0, -1.0)
     ];
 
+    let worldgen_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(10)
+        .build()
+        .unwrap_or_else(|f| panic!("Worldgen thread pool failed to initialize!\nErr:\n{f}"));
+
     let worldgen_size: [i32; 3] = [20, 5, 20];
-    let thread_count: i32 = 10;
-    let total_chunks = worldgen_size[0];
-    let work_size = total_chunks / thread_count;
 
     let (tx, rx) = mpsc::channel();
 
-    for i in 0..thread_count {
-        let tx_clone = tx.clone();
-        let noise_clone = noise.clone();
-        thread::spawn(move || {
-            for x in (work_size*i)..(work_size*(i+1)) {
-                for y in 0..worldgen_size[1] {
-                    for z in 0..worldgen_size[2] {
-                        let c = gen_chunk(vec3(x as f32*32.0, y as f32*32.0, z as f32*32.0), noise_clone.clone(), field_positions);
-                        tx_clone.send(c).unwrap();
-                    }
-                }
+    for x in 0..worldgen_size[0] {
+        for y in 0..worldgen_size[1] {
+            for z in 0..worldgen_size[2] {
+                let tx_clone = tx.clone();
+                let noise_clone = noise.clone();
+                worldgen_pool.spawn(move || {
+                    let c = gen_chunk(vec3(x as f32*32.0, y as f32*32.0, z as f32*32.0), noise_clone.clone(), field_positions);
+                    tx_clone.send(c).unwrap();
+                });
             }
-        });
+        }
     }
 
 
