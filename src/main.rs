@@ -231,7 +231,7 @@ fn main() -> Result<(), String> {
 
         // Add any chunks that have finished being processed
         pending_chunks.extend(rx.try_iter());
-        let n = pending_chunks.len().min(5);
+        let n = pending_chunks.len().min(10);
         let queued: Vec<chunk::chunk> = pending_chunks.drain(..n).collect();
         for c in queued {
             renderer.add_object(

@@ -349,7 +349,7 @@ pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32) ->
                     field[edge_verts[0] as usize],
                     field[edge_verts[1] as usize]
                 ),
-                normal: glm::vec3(0.0, 1.0, 0.0), // NOTE: figure out proper normals later
+                normal: glm::vec3(0.0, 0.0, 0.0), // NOTE: figure out proper normals later
                 edge_index: i
             });
         }
@@ -367,28 +367,26 @@ pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32) ->
     for tri in indices.chunks_exact(3) {
         let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
 
-        let v1 = vertices[a].position - vertices[c].position;
-        let v2 = vertices[b].position - vertices[a].position;
+        // vert a
+        let av: [Vec3; 2] = [
+            (vertices[a].position - vertices[c].position),
+            (vertices[b].position - vertices[a].position)
+        ];
+        vertices[a].normal += glm::cross(&av[0], &av[1]);
 
-        let n = glm::cross(&v1, &v2);
+        // vert b
+        let av: [Vec3; 2] = [
+            (vertices[b].position - vertices[a].position),
+            (vertices[c].position - vertices[b].position)
+        ];
+        vertices[b].normal += glm::cross(&av[0], &av[1]);
 
-        for i in [a, b, c] {
-            vertices[i].normal += n;
-        }
-    }
-
-    for tri in indices.chunks_exact(3) {
-        let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-
-        let mut n = vec3(0.0, 0.0, 0.0);
-
-        for i in [a, b, c] {
-            n += vertices[i].normal;
-        }
-
-        for i in [a, b, c] {
-            vertices[i].normal = n;
-        }
+        // vert c
+        let av: [Vec3; 2] = [
+            (vertices[c].position - vertices[b].position),
+            (vertices[a].position - vertices[b].position)
+        ];
+        vertices[c].normal += glm::cross(&av[0], &av[1]);
     }
 
     plane_data { vertices, indices }
