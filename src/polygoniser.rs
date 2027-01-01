@@ -321,8 +321,8 @@ pub struct plane_data {
     pub indices: Vec<u16>
 }
 
-// Polygonize a 2x2 scalar field
-// Takes in the 2x2 field for one voxel construction and an iso value
+// Polygonize a 2x2x2 scalar field
+// Takes in the 2x2x2 field for one voxel construction and an iso value
 pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32) -> plane_data {
 
     // Calculate the byte that indexes
@@ -371,6 +371,20 @@ pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32) ->
         let v2 = vertices[b].position - vertices[a].position;
 
         let n = glm::cross(&v1, &v2);
+
+        for i in [a, b, c] {
+            vertices[i].normal += n;
+        }
+    }
+
+    for tri in indices.chunks_exact(3) {
+        let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+
+        let mut n = vec3(0.0, 0.0, 0.0);
+
+        for i in [a, b, c] {
+            n += vertices[i].normal;
+        }
 
         for i in [a, b, c] {
             vertices[i].normal = n;

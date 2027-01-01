@@ -3,12 +3,13 @@ use nalgebra_glm::{self as glm, Vec3, vec2, vec3};
 use sdl2::event::Event;
 use sdl2::keyboard::{Keycode, Scancode};
 use sdl2::render;
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
-use std::vec;
+use std::{thread, vec};
 
 use egui_sdl2::{egui, sdl2, EguiGlow};
 
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 
 use fastnoise_lite::{FastNoiseLite, NoiseType};
 
@@ -89,20 +90,30 @@ fn main() -> Result<(), String> {
         vec3(-1.0, 1.0, -1.0)
     ];
 
-    let worldgen_size: [i8; 2] = [10, 10];
+    let worldgen_size: [i32; 3] = [20, 5, 20];
+    let thread_count: i32 = 10;
+    let total_chunks = worldgen_size[0];
+    let work_size = total_chunks / thread_count;
 
-    for x in 0..worldgen_size[0] {
-        for y in 0..3 {
-            for z in 0..worldgen_size[1] {
-                let c = gen_chunk(vec3(x as f32*32.0,y as f32*32.0,z as f32*32.0), noise.clone(), field_positions, renderer.gl.clone());
-                if c.vertices.len() > 0 {
-                    renderer.add_object(
-                        c
-                    );
+    let (tx, rx) = mpsc::channel();
+
+    for i in 0..thread_count {
+        let tx_clone = tx.clone();
+        let noise_clone = noise.clone();
+        thread::spawn(move || {
+            for x in (work_size*i)..(work_size*(i+1)) {
+                for y in 0..worldgen_size[1] {
+                    for z in 0..worldgen_size[2] {
+                        let c = gen_chunk(vec3(x as f32*32.0, y as f32*32.0, z as f32*32.0), noise_clone.clone(), field_positions);
+                        tx_clone.send(c).unwrap();
+                    }
                 }
             }
-        }
+        });
     }
+
+
+    let mut pending_chunks: VecDeque<chunk::chunk> = VecDeque::new();
 
     // GUI
     let mut egui = EguiGlow::new(&renderer.window, renderer.gl.clone(), None, true);
@@ -216,6 +227,19 @@ fn main() -> Result<(), String> {
             fps = frames;
             frames = 0;
             fps_start = Instant::now();
+        }
+
+        // Add any chunks that have finished being processed
+        pending_chunks.extend(rx.try_iter());
+        let n = pending_chunks.len().min(5);
+        let queued: Vec<chunk::chunk> = pending_chunks.drain(..n).collect();
+        for c in queued {
+            renderer.add_object(
+                ObjectBuilder::new(renderer.gl.clone())
+                    .load_model(c.vertex, c.index)
+                    .set_position(c.position.x, c.position.y, c.position.z)
+                    .build()
+            );
         }
 
         //std::thread::sleep(Duration::from_millis((1000.0 - frame_start.elapsed().as_millis() as f32) as u64 / fps_target as u64));

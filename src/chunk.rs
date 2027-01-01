@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use fastnoise_lite::FastNoiseLite;
 use nalgebra_glm::Vec3;
@@ -6,21 +6,56 @@ use nalgebra_glm::Vec3;
 use crate::polygoniser;
 use crate::object::{Object, ObjectBuilder};
 
-pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Vec3; 8], gl: Arc<glow::Context>) -> Object {
-    let mut chunk_verts: Vec<f32> = vec![];
+use std::thread;
+
+pub struct chunk {
+    pub vertex: Vec<f32>,
+    pub index: Vec<u16>,
+    pub position: Vec3,
+}
+
+pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Vec3; 8]) -> chunk {
+    let mut chunk_verts:  Vec<f32> = vec![];
     let mut chunk_indcs: Vec<u16> = vec![];
 
     for x in 0..=16{
         for y in 0..=16 {
             for z in 0..=16 {
                 let mut field: [f32; 8] = [0.0; 8];
+                let noise = noise.clone();
                 for i in 0..=7 {
-                    let n = noise.get_noise_3d(
-                        (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 2.0,
-                        (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) * 2.0,
-                        (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 2.0,
-                    );
-                    field[i] = n;
+                    let py = chunk_offset.y + (y as f32 * 2.0) + voxel_shape[i].y;
+                    let n2 = if py >= 64.0 {
+                        ((noise.get_noise_2d(
+                            (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 0.2,
+                            (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 0.2,
+                        ) + 1.0) / 2.0 * 50.0) +
+                        ((noise.get_noise_2d(
+                            (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 1.0,
+                            (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 1.0,
+                        ) + 1.0) / 2.0 * 20.0) +
+                        ((noise.get_noise_2d(
+                            (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 10.0,
+                            (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 10.0,
+                        ) + 1.0) / 2.0 * 2.0) +
+                        64.0
+                    } else { 64.0 };
+
+                    let n = if n2 > py {
+                        ((
+                        noise.get_noise_3d(
+                            (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 0.5,
+                            (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) * 0.5,
+                            (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 0.5,
+                        ) * 2.0 +
+                        noise.get_noise_3d(
+                            (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 2.0,
+                            (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) * 2.0,
+                            (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 2.0,
+                        ) * 2.0
+                        ) * 2.0).round() / 2.0
+                    } else { 0.0 };
+                    field[i] = (py - n2).clamp(-1.0, 1.0) + n;
                 }
 
                 if !(field.iter().all(|f| *f < 0.0) || field.iter().all(|f| *f > 0.0)) {
@@ -45,14 +80,15 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                     }
 
                     chunk_verts.append(&mut vertices_flat);
-                    chunk_indcs.append(&mut mesh.indices.clone())
+                    chunk_indcs.append(&mut mesh.indices.clone());
                 }
             }
         }
     }
 
-    ObjectBuilder::new(gl)
-        .load_model(chunk_verts, chunk_indcs)
-        .set_position(chunk_offset.x, chunk_offset.y, chunk_offset.z)
-        .build()
+    chunk {
+        vertex: chunk_verts,
+        index: chunk_indcs,
+        position: chunk_offset
+    }
 }
