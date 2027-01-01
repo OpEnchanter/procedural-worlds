@@ -62,7 +62,7 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                             (y as f32 * 2.0 + voxel_shape[i].y + chunk_offset.y) * 2.0,
                             (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 2.0,
                         ) * 2.0
-                        ) * 2.0).round() / 2.0
+                        ) * 8.0).round() / 8.0
                     } else { 0.0 };
                     field[i] = (py - n2).clamp(-1.0, 1.0) + n;
                 }
