@@ -58,14 +58,15 @@ void main() {
     vec3 N = fragNormal;
     vec3 L = normalize(uLightDir);
 
-    float diffuse = max(0, dot(N, vec3(0.0, -1.0, 0.0)));
+    float diffuse = max(0, dot(N, L));
     float ambient = 0.2;
 
     float shadow = CalculateShadow(fragPosLightSpace, shadowFeathering);
 
-    float lightIntensity = (ambient + diffuse - shadow);
+    float lightIntensity = min(1.0, max(0.0, diffuse - ambient) + ambient);
 
-    float spacing = mix(uMinShading, uMaxShading, max(0.0, min(1.0, lightIntensity)));
+    float spacing = mix(uMinShading, uMaxShading, clamp(lightIntensity, 0.0, 1.0));
+
     float width = 1.0;
     float aa = 0.0005;
 
@@ -75,10 +76,10 @@ void main() {
     float lines = line(x + y, spacing, width, aa);
     float lines2 = -1.0 + line(x - y, spacing, width, aa);
 
-    vec3 color = vec3(0.2, 0.8, 0.6)
+    vec3 color = fragColor
         * mix(lines + lines2, 1.0, mix(lightIntensity, 1.0, 1.0 - uCrossHatching))
         * mix(min(1.0, lightIntensity), 1.0, 1.0 - uColorShading);
-    color = min(1.0, max(0.0, diffuse - ambient) + ambient) * fragColor;// * vec3(0.2, 0.8, 0.6);
+    //color = min(1.0, max(0.0, diffuse - ambient) + ambient) * fragColor;// * vec3(0.2, 0.8, 0.6);
     // vec3 color = vec3(texCoord.x, 0.0, 0.0);
     FragColor = vec4(color, 1.0);
 }

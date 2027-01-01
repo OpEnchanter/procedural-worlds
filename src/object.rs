@@ -46,7 +46,7 @@ impl ObjectBuilder {
             .flat_map(|v| [
                 v.position[0], v.position[1], v.position[2],
                 v.normal[0],   v.normal[1],   v.normal[2],
-                0.0, 0.0, 0.0,
+                1.0, 0.0, 0.0,
                 v.texture[0],  v.texture[1]
             ])
             .collect();

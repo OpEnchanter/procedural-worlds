@@ -123,8 +123,8 @@ fn main() -> Result<(), String> {
     let mut min_shading = 5.0;
     let mut max_shading = 20.0;
 
-    let mut cross_hatching_influence: f32 = 1.0;
-    let mut color_shading_influence: f32 = 0.1;
+    let mut cross_hatching_influence: f32 = 0.0;
+    let mut color_shading_influence: f32 = 1.0;
 
     let mut start = Instant::now();
     let mut fps_start = Instant::now();
@@ -136,8 +136,8 @@ fn main() -> Result<(), String> {
 
     let mut frame_start: Instant;
 
-    let mut light_yaw: f32 = 25.0;
-    let mut light_pitch: f32 = 50.0;
+    let mut light_yaw: f32 = 0.0;
+    let mut light_pitch: f32 = 270.0;
 
     let mut shadow_feathering: i32 = 1;
 
@@ -189,15 +189,18 @@ fn main() -> Result<(), String> {
         shader.set_uniform("uMinShading", min_shading as f32);
         shader.set_uniform("uMaxShading", max_shading as f32);
 
-        shader.set_uniform("uLightDir", glm::vec3(light_pitch.cos() * light_yaw.cos(), light_pitch.sin(), light_pitch.cos() * light_yaw.sin()));
+        let ly = light_yaw.to_radians();
+        let lp = light_pitch.to_radians();
+
+        shader.set_uniform("uLightDir", glm::vec3(lp.cos() * ly.cos(), lp.sin(), lp.cos() * ly.sin()));
 
         shader.set_uniform("shadowMap", 0);
         shader.set_uniform("shadowFeathering", shadow_feathering);
 
         renderer.render(
             view,
-            light_yaw.to_radians(),
-            light_pitch.to_radians()
+            ly.to_radians(),
+            lp.to_radians()
         );
 
         egui.run(|ctx| {
@@ -238,6 +241,7 @@ fn main() -> Result<(), String> {
                 ObjectBuilder::new(renderer.gl.clone())
                     .load_model(c.vertex, c.index)
                     .set_position(c.position.x, c.position.y, c.position.z)
+                    .set_shader(shader.clone())
                     .build()
             );
         }
