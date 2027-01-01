@@ -5,6 +5,7 @@ in vec3 fragNormal;
 in vec2 texCoord;
 in vec4 clipPos;
 in vec4 fragPosLightSpace;
+in vec3 fragColor;
 
 uniform mat4 view;
 uniform mat4 projection;
@@ -77,7 +78,7 @@ void main() {
     vec3 color = vec3(0.2, 0.8, 0.6)
         * mix(lines + lines2, 1.0, mix(lightIntensity, 1.0, 1.0 - uCrossHatching))
         * mix(min(1.0, lightIntensity), 1.0, 1.0 - uColorShading);
-    color = min(1.0, max(0.0, diffuse - ambient) + ambient) * vec3(0.2, 0.8, 0.6);
+    color = min(1.0, max(0.0, diffuse - ambient) + ambient) * fragColor;// * vec3(0.2, 0.8, 0.6);
     // vec3 color = vec3(texCoord.x, 0.0, 0.0);
     FragColor = vec4(color, 1.0);
 }

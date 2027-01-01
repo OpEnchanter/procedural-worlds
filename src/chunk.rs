@@ -1,7 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use fastnoise_lite::FastNoiseLite;
-use nalgebra_glm::Vec3;
+use nalgebra_glm::{Vec3, vec3};
+use rand::RngExt;
 
 use crate::polygoniser;
 use crate::object::{Object, ObjectBuilder};
@@ -23,8 +24,11 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
             for z in 0..=16 {
                 let mut field: [f32; 8] = [0.0; 8];
                 let noise = noise.clone();
+
+                let fy = chunk_offset.y + (y as f32 * 2.0);
+
                 for i in 0..=7 {
-                    let py = chunk_offset.y + (y as f32 * 2.0) + voxel_shape[i].y;
+                    let py = fy + voxel_shape[i].y;
                     let n2 = if py >= 64.0 {
                         ((noise.get_noise_2d(
                             (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 0.2,
@@ -64,7 +68,20 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                 }
 
                 if !(field.iter().all(|f| *f < 0.0) || field.iter().all(|f| *f > 0.0)) {
-                    let mut mesh = polygoniser::polygonise(field, voxel_shape, 0.0);
+                    // Generate facet color
+                    let mut facet_brightness: f32 = rand::rng().random();
+                    facet_brightness = facet_brightness * 0.15 + 0.85;
+
+                    let base_color = match fy {
+                        x if x > 88.0 => { vec3(0.1, 0.6, 0.3) }
+                        x if x > 64.0 => { vec3(0.29, 0.16, 0.062) }
+                        x if x > -100.0 => { vec3(0.5, 0.5, 0.55) }
+                        _ => { vec3(1.0, 0.3, 0.6) }
+                    };
+
+                    let facet_color = vec3(base_color.x * facet_brightness, base_color.y * facet_brightness, base_color.z * facet_brightness);
+
+                    let mut mesh = polygoniser::polygonise(field, voxel_shape, 0.0, facet_color);
 
                     for v in &mut mesh.vertices {
                         v.position.x += x as f32 * 2.0;
@@ -77,11 +94,12 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                     let mut vertices_flat: Vec<f32> = mesh.vertices.iter().flat_map(|f| [
                         f.position.x, f.position.y, f.position.z,   // Position
                         f.normal.x,   f.normal.y,   f.normal.z,     // Normal
-                        0.0, 0.0                                    // Texture Coordinate
+                        f.color.x,    f.color.y,    f.color.z,      // Color
+                        0.0,          0.0                           // Texture Coordinate
                     ]).collect();
 
                     for v in &mut mesh.indices {
-                        *v += (chunk_verts.len() / 8) as u16;
+                        *v += (chunk_verts.len() / 11) as u16;
                     }
 
                     chunk_verts.append(&mut vertices_flat);

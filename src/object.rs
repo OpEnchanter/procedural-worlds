@@ -46,6 +46,7 @@ impl ObjectBuilder {
             .flat_map(|v| [
                 v.position[0], v.position[1], v.position[2],
                 v.normal[0],   v.normal[1],   v.normal[2],
+                0.0, 0.0, 0.0,
                 v.texture[0],  v.texture[1]
             ])
             .collect();
@@ -134,13 +135,13 @@ impl Object {
                 );
             gl.buffer_data_u8_slice(glow::ELEMENT_ARRAY_BUFFER, index_bits, glow::STATIC_DRAW);
 
-            // Identify indices of data as vertex and normal
+            // Identify indices of data as vertex, normal, color and texture coord
             gl.vertex_attrib_pointer_f32(
                 0, // Vertex
                 3,
                 glow::FLOAT,
                 false,
-                8 * std::mem::size_of::<f32>() as i32,
+                11 * std::mem::size_of::<f32>() as i32,
                 0
             );
             gl.enable_vertex_attrib_array(0);
@@ -149,19 +150,28 @@ impl Object {
                 3,
                 glow::FLOAT,
                 false,
-                8 * std::mem::size_of::<f32>() as i32,
+                11 * std::mem::size_of::<f32>() as i32,
                 3 * std::mem::size_of::<f32>() as i32
             );
             gl.enable_vertex_attrib_array(1);
             gl.vertex_attrib_pointer_f32(
-                2, // Texture
-                2,
+                2, // Color
+                3,
                 glow::FLOAT,
                 false,
-                8 * std::mem::size_of::<f32>() as i32,
+                11 * std::mem::size_of::<f32>() as i32,
                 6 * std::mem::size_of::<f32>() as i32
             );
             gl.enable_vertex_attrib_array(2);
+            gl.vertex_attrib_pointer_f32(
+                3, // Texture
+                2,
+                glow::FLOAT,
+                false,
+                11 * std::mem::size_of::<f32>() as i32,
+                9 * std::mem::size_of::<f32>() as i32
+            );
+            gl.enable_vertex_attrib_array(3);
 
             (vao, vbo, ebo)
         };
