@@ -64,7 +64,7 @@ void main() {
 
     float shadow = CalculateShadow(fragPosLightSpace, shadowFeathering);
 
-    float lightIntensity = min(1.0, max(0.0, diffuse - ambient) + ambient);
+    float lightIntensity = min(1.0, max(0.0, diffuse - ambient) + ambient) * fragLightLevel;
 
     float spacing = mix(uMinShading, uMaxShading, clamp(lightIntensity, 0.0, 1.0));
 
@@ -79,7 +79,6 @@ void main() {
 
     vec3 color = fragColor
         * mix(lines + lines2, 1.0, mix(lightIntensity, 1.0, 1.0 - uCrossHatching))
-        * mix(min(1.0, lightIntensity), 1.0, 1.0 - uColorShading)
-        * fragLightLevel;
+        * mix(min(1.0, lightIntensity), 1.0, 1.0 - uColorShading);
     FragColor = vec4(color, 1.0);
 }

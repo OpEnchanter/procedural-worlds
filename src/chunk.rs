@@ -6,68 +6,100 @@ use rand::RngExt;
 
 use crate::polygoniser;
 
+#[derive(Debug)]
 pub struct chunk {
     pub vertex: Vec<f32>,
     pub index: Vec<u16>,
     pub position: Vec3,
 }
 
-pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Vec3; 8]) -> chunk {
+pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Vec3; 8], chunk_size: [i16; 2]) -> chunk {
     let mut chunk_verts:  Vec<f32> = vec![];
     let mut chunk_indcs: Vec<u16> = vec![];
 
     let chunk_vertical_size = 8;
 
-    for x in 0..=16{
-        for z in 0..=16 {
+    let mut scalar: Vec<f32> = vec![];
+
+    // Generate scalar field
+    for x in 0..(chunk_size[0]+2) {
+        let fx = x as f32 * 2.0 + chunk_offset.x;
+        for z in 0..(chunk_size[1]+2) {
+            let fz = z as f32 * 2.0 + chunk_offset.z;
+            for y in 0..((16 * chunk_vertical_size)+2) {
+                let fy = (16.0 * chunk_vertical_size as f32) - y as f32 * 2.0;
+
+                let py = fy;
+                let n2 = if py >= 64.0 {
+                    ((noise.get_noise_2d(
+                        (fx) * 0.2,
+                        (fz) * 0.2,
+                    ) + 1.0) / 2.0 * 50.0) +
+                    ((noise.get_noise_2d(
+                        (fx) * 1.0,
+                        (fz) * 1.0,
+                    ) + 1.0) / 2.0 * 20.0) +
+                    ((noise.get_noise_2d(
+                        (fx) * 10.0,
+                        (fz) * 10.0,
+                    ) + 1.0) ) +
+                    64.0
+                } else { 64.0 };
+
+                let n = if n2 > py {
+                    ((
+                    noise.get_noise_3d(
+                        (fx) * 0.5,
+                        (fy) * 0.5,
+                        (fz) * 0.5,
+                    ) * 2.0 +
+                    noise.get_noise_3d(
+                        (fx) * 2.0,
+                        (fy) * 2.0,
+                        (fz) * 2.0,
+                    ) * 2.0 +
+                    noise.get_noise_3d(
+                        (fx) * 2.0,
+                        (fy) * 2.0,
+                        (fz) * 2.0,
+                    ) * 2.0
+                    ) * 8.0).round() / 8.0
+                } else { 0.0 };
+
+                scalar.push(
+                    (py - n2).clamp(-1.0, 1.0) + n
+                );
+            }
+        }
+    }
+
+    // Generate facets and calculate lighting
+    for x in 0..chunk_size[0] {
+        for z in 0..chunk_size[1] {
             let mut sky_lights: [f32; 4] = [1.0; 4];
-            for y in 0..=16 * chunk_vertical_size {
-                let mut field: [f32; 8] = [0.0; 8];
+            for y in 0..16 * chunk_vertical_size {
+                let y_step = 1;
+                let z_step = ((16 * chunk_vertical_size)+2) as usize;
+                let x_step = (((16 * chunk_vertical_size)+2) * (chunk_size[1] + 2)) as usize;
+
+                let cube_index_offset = (y as usize * y_step) + (z as usize * z_step) + (x as usize * x_step);
+
+                let field: [f32; 8] = [
+                    scalar[cube_index_offset + y_step + z_step],
+                    scalar[cube_index_offset + y_step + x_step + z_step],
+                    scalar[cube_index_offset + y_step + x_step],
+                    scalar[cube_index_offset + y_step],
+
+                    scalar[cube_index_offset + z_step],
+                    scalar[cube_index_offset + x_step + z_step],
+                    scalar[cube_index_offset + x_step],
+                    scalar[cube_index_offset],
+                ];
                 let noise = noise.clone();
 
                 let fy = (16.0 * chunk_vertical_size as f32) - y as f32 * 2.0;
                 let fx = x as f32 * 2.0 + chunk_offset.x;
                 let fz = z as f32 * 2.0 + chunk_offset.z;
-
-                for i in 0..=7 {
-                    let py = fy + voxel_shape[i].y;
-                    let n2 = if py >= 64.0 {
-                        ((noise.get_noise_2d(
-                            (fx + voxel_shape[i].x) * 0.2,
-                            (fz + voxel_shape[i].z) * 0.2,
-                        ) + 1.0) / 2.0 * 50.0) +
-                        ((noise.get_noise_2d(
-                            (fx + voxel_shape[i].x) * 1.0,
-                            (fz + voxel_shape[i].z) * 1.0,
-                        ) + 1.0) / 2.0 * 20.0) +
-                        ((noise.get_noise_2d(
-                            (fx + voxel_shape[i].x) * 10.0,
-                            (fz + voxel_shape[i].z) * 10.0,
-                        ) + 1.0) ) +
-                        64.0
-                    } else { 64.0 };
-
-                    let n = if n2 > py {
-                        ((
-                        noise.get_noise_3d(
-                            (fx + voxel_shape[i].x) * 0.5,
-                            (fy + voxel_shape[i].y) * 0.5,
-                            (fz + voxel_shape[i].z) * 0.5,
-                        ) * 2.0 +
-                        noise.get_noise_3d(
-                            (fx + voxel_shape[i].x) * 2.0,
-                            (fy + voxel_shape[i].y) * 2.0,
-                            (fz + voxel_shape[i].z) * 2.0,
-                        ) * 2.0 +
-                        noise.get_noise_3d(
-                            (fx + voxel_shape[i].x) * 2.0,
-                            (fy + voxel_shape[i].y) * 2.0,
-                            (fz + voxel_shape[i].z) * 2.0,
-                        ) * 2.0
-                        ) * 8.0).round() / 8.0
-                    } else { 0.0 };
-                    field[i] = (py - n2).clamp(-1.0, 1.0) + n;
-                }
 
                 if !(field.iter().all(|f| *f < 0.0) || field.iter().all(|f| *f > 0.0)) {
                     // Generate facet color
@@ -108,7 +140,7 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                     ]).collect();
 
                     for i in 0..3 {
-                        if field[i] < 0.0 || field[i+4] < 0.0 {
+                        if field[i] <= 0.0 || field[i+4] <= 0.0 {
                             sky_lights[i] = 0.0;
                         }
                     }

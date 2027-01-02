@@ -33,8 +33,8 @@ fn main() -> Result<(), String> {
     let shader = Arc::new(Shader::new("src/shader/vertex.glsl", "src/shader/fragment.glsl", renderer.gl.clone())?);
 
     // Create camera
-    let mut camera_pos = glm::vec3(0.0, 0.0, 5.0);
-    let mut camera_target = glm::vec3(0.0, 0.0, -1.0);
+    let mut camera_pos = glm::vec3(0.0, 150.0, 0.0);
+    let mut camera_target = glm::vec3(1.0, -0.15, 1.0).normalize();
     let up = glm::vec3(0.0, 1.0, 0.0);
 
     // Define camera matrices
@@ -104,7 +104,7 @@ fn main() -> Result<(), String> {
             let tx_clone = tx.clone();
             let noise_clone = noise.clone();
             worldgen_pool.spawn(move || {
-                let c = gen_chunk(vec3(x as f32*32.0, 0.0, z as f32*32.0), noise_clone.clone(), field_positions);
+                let c = gen_chunk(vec3(x as f32*32.0, 0.0, z as f32*32.0), noise_clone.clone(), field_positions, [16, 16]);
                 tx_clone.send(c).unwrap();
             });
         }
