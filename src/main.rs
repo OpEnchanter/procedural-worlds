@@ -100,15 +100,13 @@ fn main() -> Result<(), String> {
     let (tx, rx) = mpsc::channel();
 
     for x in 0..worldgen_size[0] {
-        for y in 0..worldgen_size[1] {
-            for z in 0..worldgen_size[2] {
-                let tx_clone = tx.clone();
-                let noise_clone = noise.clone();
-                worldgen_pool.spawn(move || {
-                    let c = gen_chunk(vec3(x as f32*32.0, y as f32*32.0, z as f32*32.0), noise_clone.clone(), field_positions);
-                    tx_clone.send(c).unwrap();
-                });
-            }
+        for z in 0..worldgen_size[2] {
+            let tx_clone = tx.clone();
+            let noise_clone = noise.clone();
+            worldgen_pool.spawn(move || {
+                let c = gen_chunk(vec3(x as f32*32.0, 0.0, z as f32*32.0), noise_clone.clone(), field_positions);
+                tx_clone.send(c).unwrap();
+            });
         }
     }
 
