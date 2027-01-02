@@ -16,15 +16,16 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
     let mut chunk_verts:  Vec<f32> = vec![];
     let mut chunk_indcs: Vec<u16> = vec![];
 
-    let chunk_vertical_size = 5;
+    let chunk_vertical_size = 8;
 
     for x in 0..=16{
-        for y in 0..=16 * chunk_vertical_size {
-            for z in 0..=16 {
+        for z in 0..=16 {
+            let mut sky_lights: [f32; 4] = [1.0; 4];
+            for y in 0..=16 * chunk_vertical_size {
                 let mut field: [f32; 8] = [0.0; 8];
                 let noise = noise.clone();
 
-                let fy = (y as f32 * 2.0);
+                let fy = (16.0 * chunk_vertical_size as f32) - y as f32 * 2.0;
 
                 for i in 0..=7 {
                     let py = fy + voxel_shape[i].y;
@@ -48,17 +49,17 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                         ((
                         noise.get_noise_3d(
                             (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 0.5,
-                            (y as f32 * 2.0 + voxel_shape[i].y) * 0.5,
+                            (fy + voxel_shape[i].y) * 0.5,
                             (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 0.5,
                         ) * 2.0 +
                         noise.get_noise_3d(
                             (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 2.0,
-                            (y as f32 * 2.0 + voxel_shape[i].y) * 2.0,
+                            (fy + voxel_shape[i].y) * 2.0,
                             (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 2.0,
                         ) * 2.0 +
                         noise.get_noise_3d(
                             (x as f32 * 2.0 + voxel_shape[i].x + chunk_offset.x) * 2.0,
-                            (y as f32 * 2.0 + voxel_shape[i].y) * 2.0,
+                            (fy + voxel_shape[i].y) * 2.0,
                             (z as f32 * 2.0 + voxel_shape[i].z + chunk_offset.z) * 2.0,
                         ) * 2.0
                         ) * 8.0).round() / 8.0
@@ -74,7 +75,7 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                     let base_color = match fy {
                         x if x > 88.0 => { vec3(0.1, 0.6, 0.3) }
                         x if x > 64.0 => { vec3(0.29, 0.16, 0.062) }
-                        x if x > -100.0 => { vec3(0.5, 0.5, 0.55) }
+                        x if x > -500.0 => { vec3(0.5, 0.5, 0.55) }
                         _ => { vec3(1.0, 0.3, 0.6) }
                     };
 
@@ -84,9 +85,15 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
 
                     for v in &mut mesh.vertices {
                         v.position.x += x as f32 * 2.0;
-                        v.position.y += y as f32 * 2.0 + chunk_offset_y;
+                        v.position.y += fy;
                         v.position.z += z as f32 * 2.0;
                     }
+
+                    let mut light_level = 0.0;
+                    for l in sky_lights {
+                        light_level += l;
+                    }
+                    light_level /= 4.0;
 
                     // Format the raw vertex data into a flat array with repeating syntax
                     // position (x,y,z), normal (x,y,z), texture coord (x,y)
@@ -95,8 +102,14 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                         f.normal.x,       f.normal.y,       f.normal.z,         // Normal
                         facet_color.x,    facet_color.y,    facet_color.z,      // Color
                         0.0,          0.0,                                      // Texture Coordinate
-                        1.0                                                     // Light level
+                        light_level                                             // Light level
                     ]).collect();
+
+                    for i in 0..3 {
+                        if field[i] < 0.0 || field[i+4] < 0.0 {
+                            sky_lights[i] = 0.0;
+                        }
+                    }
 
                     for v in &mut mesh.indices {
                         *v += (chunk_verts.len() / 12) as u16;
