@@ -314,8 +314,7 @@ const TRI_TABLE: [[i16; 16]; 256] =
 pub struct vertex {
     pub position: glm::Vec3,
     pub normal: glm::Vec3,
-    pub edge_index: i16,
-    pub color: glm::Vec3
+    pub edge_index: i16
 }
 
 pub struct plane_data {
@@ -325,7 +324,7 @@ pub struct plane_data {
 
 // Polygonize a 2x2x2 scalar field
 // Takes in the 2x2x2 field for one voxel construction and an iso value
-pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32, facet_color: Vec3) -> plane_data {
+pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32) -> plane_data {
 
     // Calculate the byte that indexes
     let mut cube_index: i16 = 0;
@@ -352,8 +351,7 @@ pub fn polygonise(field: [f32; 8], field_positions: [glm::Vec3; 8], iso: f32, fa
                     field[edge_verts[1] as usize]
                 ),
                 normal: glm::vec3(0.0, 0.0, 0.0), // NOTE: figure out proper normals later
-                edge_index: i,
-                color: facet_color
+                edge_index: i
             });
         }
     }

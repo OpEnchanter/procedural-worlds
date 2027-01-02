@@ -47,7 +47,8 @@ impl ObjectBuilder {
                 v.position[0], v.position[1], v.position[2],
                 v.normal[0],   v.normal[1],   v.normal[2],
                 1.0, 0.0, 0.0,
-                v.texture[0],  v.texture[1]
+                v.texture[0],  v.texture[1],
+                0.0
             ])
             .collect();
 
@@ -141,7 +142,7 @@ impl Object {
                 3,
                 glow::FLOAT,
                 false,
-                11 * std::mem::size_of::<f32>() as i32,
+                12 * std::mem::size_of::<f32>() as i32,
                 0
             );
             gl.enable_vertex_attrib_array(0);
@@ -150,7 +151,7 @@ impl Object {
                 3,
                 glow::FLOAT,
                 false,
-                11 * std::mem::size_of::<f32>() as i32,
+                12 * std::mem::size_of::<f32>() as i32,
                 3 * std::mem::size_of::<f32>() as i32
             );
             gl.enable_vertex_attrib_array(1);
@@ -159,7 +160,7 @@ impl Object {
                 3,
                 glow::FLOAT,
                 false,
-                11 * std::mem::size_of::<f32>() as i32,
+                12 * std::mem::size_of::<f32>() as i32,
                 6 * std::mem::size_of::<f32>() as i32
             );
             gl.enable_vertex_attrib_array(2);
@@ -168,10 +169,19 @@ impl Object {
                 2,
                 glow::FLOAT,
                 false,
-                11 * std::mem::size_of::<f32>() as i32,
+                12 * std::mem::size_of::<f32>() as i32,
                 9 * std::mem::size_of::<f32>() as i32
             );
             gl.enable_vertex_attrib_array(3);
+            gl.vertex_attrib_pointer_f32(
+                4, // Light level
+                1,
+                glow::FLOAT,
+                false,
+                12 * std::mem::size_of::<f32>() as i32,
+                11 * std::mem::size_of::<f32>() as i32
+            );
+            gl.enable_vertex_attrib_array(4);
 
             (vao, vbo, ebo)
         };

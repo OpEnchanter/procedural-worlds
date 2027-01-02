@@ -1,13 +1,10 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use fastnoise_lite::FastNoiseLite;
 use nalgebra_glm::{Vec3, vec3};
 use rand::RngExt;
 
 use crate::polygoniser;
-use crate::object::{Object, ObjectBuilder};
-
-use std::thread;
 
 pub struct chunk {
     pub vertex: Vec<f32>,
@@ -81,7 +78,7 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
 
                     let facet_color = vec3(base_color.x * facet_brightness, base_color.y * facet_brightness, base_color.z * facet_brightness);
 
-                    let mut mesh = polygoniser::polygonise(field, voxel_shape, 0.0, facet_color);
+                    let mut mesh = polygoniser::polygonise(field, voxel_shape, 0.0);
 
                     for v in &mut mesh.vertices {
                         v.position.x += x as f32 * 2.0;
@@ -92,14 +89,15 @@ pub fn gen_chunk(chunk_offset: Vec3, noise: Arc<FastNoiseLite>, voxel_shape: [Ve
                     // Format the raw vertex data into a flat array with repeating syntax
                     // position (x,y,z), normal (x,y,z), texture coord (x,y)
                     let mut vertices_flat: Vec<f32> = mesh.vertices.iter().flat_map(|f| [
-                        f.position.x, f.position.y, f.position.z,   // Position
-                        f.normal.x,   f.normal.y,   f.normal.z,     // Normal
-                        f.color.x,    f.color.y,    f.color.z,      // Color
-                        0.0,          0.0                           // Texture Coordinate
+                        f.position.x,     f.position.y,     f.position.z,       // Position
+                        f.normal.x,       f.normal.y,       f.normal.z,         // Normal
+                        facet_color.x,    facet_color.y,    facet_color.z,      // Color
+                        0.0,          0.0,                                      // Texture Coordinate
+                        1.0                                                     // Light level
                     ]).collect();
 
                     for v in &mut mesh.indices {
-                        *v += (chunk_verts.len() / 11) as u16;
+                        *v += (chunk_verts.len() / 12) as u16;
                     }
 
                     chunk_verts.append(&mut vertices_flat);
